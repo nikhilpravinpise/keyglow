@@ -213,7 +213,7 @@ void Engine::work() {
                 }
             }
 
-            const bool hidden = picture.update(dark, now) || protectedVideo;
+            const bool hidden = picture.update(dark, protectedVideo, now);
             const bool useSound = mode == Mode::Sound || (mode == Mode::Auto && hidden);
             std::vector<Rgb> target = screen;
             if (useSound) {
@@ -282,8 +282,8 @@ void Engine::work() {
                     std::snprintf(part, sizeof(part), " #%02X%02X%02X", c.r, c.g, c.b);
                     line += part;
                 }
-                std::snprintf(part, sizeof(part), " write=%.0fms delay=%.0fms", took,
-                              delays.empty() ? 0.0 : delays.back());
+                std::snprintf(part, sizeof(part), " write=%.0fms delay=%.0fms%s", took,
+                              delays.empty() ? 0.0 : delays.back(), protectedVideo ? " masked" : "");
                 log(line + part);
             }
             PostMessageW(notify_, message_, 0, 0);
