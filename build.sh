@@ -6,7 +6,7 @@ export PATH="/c/msys64/ucrt64/bin:$PATH"
 mkdir -p bin
 flags=(-std=c++20 -O2 -Wall -Wextra -Werror -static -DUNICODE -D_UNICODE)
 
-g++ "${flags[@]}" tests/tests.cpp src/colour.cpp src/sound.cpp src/lamp.cpp -o bin/tests.exe -lhid -lsetupapi
+g++ "${flags[@]}" tests/tests.cpp src/colour.cpp src/sound.cpp src/lamp.cpp -o bin/tests.exe -lhid -lsetupapi -ladvapi32
 if [[ "${1:-}" == test ]]; then ./bin/tests.exe; fi
 
 g++ "${flags[@]}" tools/probe.cpp src/lamp.cpp -o bin/probe.exe -lhid -lsetupapi

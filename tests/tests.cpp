@@ -11,6 +11,7 @@
 #include "../src/gate.hpp"
 #include "../src/hidden.hpp"
 #include "../src/lamp.hpp"
+#include "../src/safety.hpp"
 #include "../src/sound.hpp"
 
 static int failures = 0;
@@ -203,6 +204,17 @@ static void testHidden() {
     CHECK(picture.update(false, false, 16000) && !picture.update(false, false, 17100), "hidden: a second of picture switches back");
 }
 
+static void testSafety() {
+    const wchar_t* key = L"Software\\KeyGlowTest";
+    RegDeleteKeyW(HKEY_CURRENT_USER, key);
+    CHECK(dynamicLightingOn(key), "safety: a missing setting counts as on");
+    for (DWORD value : {1u, 0u}) {
+        RegSetKeyValueW(HKEY_CURRENT_USER, key, L"AmbientLightingEnabled", REG_DWORD, &value, sizeof(value));
+        CHECK(dynamicLightingOn(key) == (value != 0), "safety: the Dynamic Lighting switch is read");
+    }
+    RegDeleteKeyW(HKEY_CURRENT_USER, key);
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc > 1 && !std::strcmp(argv[1], "--gate-worker")) return gateWorker();
@@ -212,6 +224,7 @@ int main(int argc, char** argv) {
     testSound();
     testContention();
     testHidden();
+    testSafety();
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures ? 1 : 0;
 }

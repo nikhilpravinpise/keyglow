@@ -13,6 +13,7 @@
 #include "contention.hpp"
 #include "hidden.hpp"
 #include "lamp.hpp"
+#include "safety.hpp"
 
 namespace {
 
@@ -22,13 +23,6 @@ double ticksToMilliseconds(LONGLONG ticks) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     return 1000.0 * ticks / f.QuadPart;
-}
-
-bool dynamicLightingOn() {
-    DWORD value = 0, size = sizeof(value);
-    const LSTATUS status = RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Lighting", L"AmbientLightingEnabled",
-                                        RRF_RT_REG_DWORD, nullptr, &value, &size);
-    return status != ERROR_SUCCESS || value != 0;  // Windows treats a missing value as on
 }
 
 bool processRunning(const wchar_t* name) {
@@ -168,7 +162,7 @@ void Engine::work() {
         HiddenPicture picture;
         std::vector<Rgb> screen(n), shown;
         std::deque<double> writes, delays;
-        bool protectedVideo = false, dark = false, firstWrite = true;
+        bool protectedVideo = false, dark = false, firstWrite = true, contended = false;
         ULONGLONG checked = 0, lost = 0;
         LONGLONG presentTime = 0;
         long updates = 0;
@@ -239,6 +233,7 @@ void Engine::work() {
             }
             if (!keyboard->show(target)) {
                 fail(L"The keyboard stopped accepting colours. Turn KeyGlow on again to retry.");
+                contended = true;
                 break;
             }
             const double took = keyboard->lastWriteMs();
@@ -252,6 +247,7 @@ void Engine::work() {
                 log(note);
                 if (verdict == ContentionWatch::Verdict::Stop) {
                     fail(L"Another program seems to be writing to the keyboard, so KeyGlow stopped to avoid a crash.");
+                    contended = true;
                     break;
                 }
                 if (pause(1500)) break;
@@ -296,7 +292,7 @@ void Engine::work() {
             off = off_;
             state_.zones.assign(n, off);
         }
-        if (options_.preview || !dynamicLightingOn()) keyboard->show(std::vector<Rgb>(n, off));
+        if (!contended && (options_.preview || !dynamicLightingOn())) keyboard->show(std::vector<Rgb>(n, off));
         keyboard->release();
         char summary[160];
         std::snprintf(summary, sizeof(summary), "finished: %ld updates, typical write %.0f ms, screen to keys %.0f ms",
