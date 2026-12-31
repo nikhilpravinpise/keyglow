@@ -23,6 +23,13 @@ int main(int argc, char** argv) {
                     l.greenLevels, l.blueLevels, l.intensityLevels);
     }
     if (!test) return 0;
+    if (MessageBoxW(nullptr,
+                    L"Look at your keyboard after you click OK.\n\n"
+                    L"First 6 seconds: every key RED.\n"
+                    L"Next 12 seconds, left to right: RED, GREEN, BLUE, YELLOW.\n"
+                    L"Then: orange.",
+                    L"KeyGlow keyboard test", MB_OKCANCEL | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND) != IDOK)
+        return 0;
 
     if (!keyboard.takeControl()) {
         std::printf("error: could not take control\n");
@@ -31,13 +38,13 @@ int main(int argc, char** argv) {
     bool ok = keyboard.show(std::vector<Rgb>(n, Rgb{255, 0, 0}));
     std::printf("all red: %s\n", ok ? "sent" : "FAILED");
     if (ok) {
-        Sleep(5000);
+        Sleep(6000);
         const Rgb order[] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 0}};
         std::vector<Rgb> pattern;
         for (int i = 0; i < n; ++i) pattern.push_back(order[i % 4]);
         ok = keyboard.show(pattern);
         std::printf("red green blue yellow: %s (%.0f ms)\n", ok ? "sent" : "FAILED", keyboard.lastWriteMs());
-        Sleep(8000);
+        Sleep(12000);
         ok = keyboard.show(std::vector<Rgb>(n, Rgb{212, 120, 0})) && ok;
     }
     keyboard.release();

@@ -5,6 +5,8 @@
 
 namespace {
 
+constexpr float kQuietest = 0.0005f, kSilence = 0.0001f;  // about -66 and -80 dBFS
+
 Rgb fromHue(float hue, float value) {
     const float h = (hue - std::floor(hue)) * 6;
     const float x = 1 - std::fabs(std::fmod(h, 2.0f) - 1);
@@ -35,13 +37,18 @@ void SoundColours::feed(const float* samples, int count) {
 }
 
 std::vector<Rgb> SoundColours::take(int zones) {
+    float rms[3];
     for (int k = 0; k < 3; ++k) {
-        const float rms = heard_ ? static_cast<float>(std::sqrt(energy_[k] / heard_)) : 0;
-        // The loudest recent moment sets full scale, so quiet films still light up.
-        peak_[k] = std::max({rms, peak_[k] * 0.97f, 0.01f});
-        const float target = rms / peak_[k];
-        level_[k] = target > level_[k] ? target : level_[k] * 0.6f + target * 0.4f;
+        rms[k] = heard_ ? static_cast<float>(std::sqrt(energy_[k] / heard_)) : 0;
         energy_[k] = 0;
+    }
+    // The loudest recent moment sets full scale, so quiet films still light up. A weak band is
+    // boosted up to four times more than the strongest one, no further.
+    loudest_ = std::max({rms[0], rms[1], rms[2], loudest_ * 0.97f, kQuietest});
+    for (int k = 0; k < 3; ++k) {
+        peak_[k] = std::max({rms[k], peak_[k] * 0.97f, loudest_ / 4});
+        const float target = rms[k] < kSilence ? 0 : rms[k] / peak_[k];
+        level_[k] = target > level_[k] ? target : level_[k] * 0.6f + target * 0.4f;
     }
     heard_ = 0;
     hue_ += 0.004f + level_[0] * 0.01f;

@@ -155,6 +155,11 @@ static void testSound() {
     const auto zones = sound.take(4);
     const int left = zones[0].r + zones[0].g + zones[0].b, right = zones[3].r + zones[3].g + zones[3].b;
     CHECK(left >= 200 && left > right, "sound: bass lights the left side most");
+
+    SoundColours hushed(48000);  // a film played very quietly, or turned down by Windows
+    for (int i = 0; i < 4800; ++i) tone[i] = 0.001f * std::sin(6.2831853f * 80 * i / 48000);
+    hushed.feed(tone.data(), (int)tone.size());
+    CHECK(hushed.take(4)[0] != Rgb{}, "sound: very quiet sound still lights the keys");
 }
 
 static void testContention() {

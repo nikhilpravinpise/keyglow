@@ -18,6 +18,6 @@ private:
     float low_ = 0, mid_ = 0;  // one-pole filter states
     double energy_[3] = {0, 0, 0};
     int heard_ = 0;
-    float level_[3] = {0, 0, 0}, peak_[3] = {0.05f, 0.05f, 0.05f};
+    float level_[3] = {0, 0, 0}, peak_[3] = {0, 0, 0}, loudest_ = 0;
     float hue_ = 0;
 };

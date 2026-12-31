@@ -98,7 +98,7 @@ $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]1); $w.Write([int]$rate);
 $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]($count * 2))
 for ($i = 0; $i -lt $count; $i++) {
     $beat = if (($i % ($rate / 2)) -lt ($rate / 5)) { 1 } else { 0.1 }
-    $w.Write([int16](900 * $beat * [math]::Sin(6.2831853 * 90 * $i / $rate)))
+    $w.Write([int16](4000 * $beat * [math]::Sin(6.2831853 * 90 * $i / $rate)))
 }
 $w.Close()
 
