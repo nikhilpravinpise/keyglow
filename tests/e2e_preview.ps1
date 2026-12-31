@@ -1,6 +1,7 @@
 # End to end, without touching the keyboard: run the app in preview, paint the whole screen in known
-# colours for about 14 seconds, and check what it would have sent to the keys.
-param([string]$Exe = "$PSScriptRoot\..\bin\KeyGlow.exe", [string]$Out = "$env:TEMP\keyglow-e2e")
+# colours for about 14 seconds, and check what it would have sent to the keys. Leave the mouse and
+# keyboard alone meanwhile. -SoundOnly runs just the part that does not cover the screen.
+param([string]$Exe = "$PSScriptRoot\..\bin\KeyGlow.exe", [string]$Out = "$env:TEMP\keyglow-e2e", [switch]$SoundOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -19,7 +20,8 @@ $log = Join-Path $Out 'run.log'
 if (Test-Path $log) { Remove-Item -LiteralPath $log }
 
 function Save-AppWindow($path) {
-    $h = [Win]::FindWindow('KeyGlow.Window', $null)
+    $h = [Win]::FindWindow('KeyGlow.Window', [NullString]::Value)
+    if ($h -eq [IntPtr]::Zero) { throw 'the KeyGlow window was not found' }
     $r = New-Object Win+RECT
     [void][Win]::GetWindowRect($h, [ref]$r)
     $bmp = New-Object Drawing.Bitmap ($r.Right - $r.Left), ($r.Bottom - $r.Top)
@@ -31,6 +33,8 @@ function Save-AppWindow($path) {
     $g.Dispose(); $bmp.Dispose()
 }
 
+$failed = 0
+if (-not $SoundOnly) {
 $app = Start-Process $Exe -ArgumentList '--preview', '--mode', 'screen', '--log', "`"$log`"" -PassThru
 Start-Sleep -Milliseconds 900
 Save-AppWindow (Join-Path $Out 'off.png')
@@ -68,7 +72,6 @@ $frames = foreach ($l in $lines) {
     }
 }
 $expected = @{ red = '#FF0000 #FF0000 #FF0000 #FF0000'; green = '#00FF00 #00FF00 #00FF00 #00FF00'; blue = '#0000FF #0000FF #0000FF #0000FF'; white = '#FFFFFF #FFFFFF #FFFFFF #FFFFFF'; black = '#000000 #000000 #000000 #000000' }
-$failed = 0
 foreach ($m in $marks) {
     $inStep = @($frames | Where-Object { $_.at -ge $m.at -and $_.at -le $m.end })
     $got = if ($inStep) { $inStep[-1].zones } else { '(no update)' }
@@ -80,5 +83,45 @@ foreach ($m in $marks) {
 }
 "app CPU time during the run: $([math]::Round($cpu, 2)) s"
 $lines | Where-Object { $_ -match 'started|finished|stopped|backing' }
+
+}
+
+# Second run, Auto mode: the hotkey turns it on, and a black picture with sound playing (what Netflix
+# looks like to a capture; --blank fakes it so the screen stays yours) makes it follow the sound.
+$log2 = Join-Path $Out 'auto.log'
+if (Test-Path $log2) { Remove-Item -LiteralPath $log2 }
+$wav = Join-Path $Out 'pulse.wav'
+$rate = 22050; $count = $rate * 8
+$w = New-Object IO.BinaryWriter ([IO.File]::Create($wav))
+$w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](36 + $count * 2)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '))
+$w.Write([int]16); $w.Write([int16]1); $w.Write([int16]1); $w.Write([int]$rate); $w.Write([int]($rate * 2)); $w.Write([int16]2); $w.Write([int16]16)
+$w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]($count * 2))
+for ($i = 0; $i -lt $count; $i++) {
+    $beat = if (($i % ($rate / 2)) -lt ($rate / 5)) { 1 } else { 0.1 }
+    $w.Write([int16](900 * $beat * [math]::Sin(6.2831853 * 90 * $i / $rate)))
+}
+$w.Close()
+
+$app = Start-Process $Exe -ArgumentList '--preview', '--blank', '--mode', 'auto', '--log', "`"$log2`"" -PassThru
+Start-Sleep -Milliseconds 900
+Add-Type 'using System.Runtime.InteropServices; public static class Keys { [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, int e); }'
+function Send-Hotkey { foreach ($k in 0x11, 0x12, 0x4C) { [Keys]::keybd_event($k, 0, 0, 0) }; foreach ($k in 0x4C, 0x12, 0x11) { [Keys]::keybd_event($k, 0, 2, 0) } }
+Send-Hotkey
+Start-Sleep -Milliseconds 800
+$player = New-Object Media.SoundPlayer $wav
+$player.Play()
+Start-Sleep -Seconds 6
+Save-AppWindow (Join-Path $Out 'sound.png')
+$player.Stop()
+Send-Hotkey
+Start-Sleep -Milliseconds 800
+& $Exe --quit
+if (-not $app.WaitForExit(5000)) { throw 'the app did not quit' }
+$auto = Get-Content $log2
+$lit = @($auto | Where-Object { $_ -match ' sound ' -and $_ -match '#(?!000000)\w{6}' }).Count
+$on = @($auto | Where-Object { $_ -match 'started' }).Count
+$off = @($auto | Where-Object { $_ -match 'finished' }).Count
+"hotkey: turned on $on time(s), off $off time(s)  $(if ($on -eq 1 -and $off -eq 1) { 'ok' } else { $failed++; 'WRONG' })"
+"black screen with sound: $lit lit sound updates  $(if ($lit -ge 10) { 'ok' } else { $failed++; 'WRONG' })"
 "screenshots in $Out"
 exit $failed

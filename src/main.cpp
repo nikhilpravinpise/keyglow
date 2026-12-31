@@ -408,6 +408,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         if (a == L"--on") turnOn = true;
         else if (a == L"--quit") quit = true;
         else if (a == L"--preview") options.preview = app.preview = true;
+        else if (a == L"--blank") options.blank = true;
         else if (a == L"--log" && i + 1 < argc) options.logPath = argv[++i], options.everyFrame = true;
         else if (a == L"--mode" && i + 1 < argc) {
             const std::wstring m = argv[++i];

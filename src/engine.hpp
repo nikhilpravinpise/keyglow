@@ -15,6 +15,7 @@ enum class Mode { Auto = 0, Screen = 1, Sound = 2 };
 
 struct EngineOptions {
     bool preview = false;      // never touch the keyboard
+    bool blank = false;        // for tests: behave as if the picture were black, like protected video
     bool everyFrame = false;   // log every update, not only events
     std::wstring logPath;
 };

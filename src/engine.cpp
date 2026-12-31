@@ -16,6 +16,13 @@
 namespace {
 
 constexpr int kSmallChange = 6;  // colour steps too small to be worth a keyboard write
+constexpr ULONGLONG kBlackMeansHidden = 4000;  // ms of black picture before Auto listens instead
+
+bool nearlyBlack(const std::vector<Rgb>& zones) {
+    for (const Rgb& c : zones)
+        if (c.r > 24 || c.g > 24 || c.b > 24) return false;
+    return true;
+}
 
 double milliseconds() {
     LARGE_INTEGER f, t;
@@ -68,8 +75,8 @@ double median(std::deque<double> values) {
 
 std::wstring whyUnsafe() {
     if (dynamicLightingOn())
-        return L"Turn off Dynamic Lighting first: Settings > Personalisation > Dynamic Lighting. "
-               L"Two programs writing to this keyboard at once can crash Windows.";
+        return L"Turn off Dynamic Lighting first (Settings > Personalisation). "
+               L"Two programs writing to this keyboard can crash Windows.";
     for (const wchar_t* other : {L"OpenRGB.exe", L"SignalRgb.exe"})
         if (processRunning(other))
             return std::wstring(L"Close ") + other +
@@ -172,7 +179,7 @@ void Engine::work() {
         std::vector<Rgb> screen(n), shown;
         std::deque<double> writes, delays;
         bool protectedVideo = false, firstWrite = true;
-        ULONGLONG checked = 0, lost = 0;
+        ULONGLONG checked = 0, lost = 0, blackSince = 0;
         LONGLONG presentTime = 0;
         long updates = 0;
 
@@ -189,9 +196,11 @@ void Engine::work() {
 
             const Mode mode = static_cast<Mode>(mode_.load());
             bool fresh = false;
-            if (mode != Mode::Sound) {
+            if (options_.blank) {
+                if (pause(30)) break;
+            } else if (mode != Mode::Sound) {
                 ScreenCapture::Frame frame;
-                const bool listening = mode == Mode::Auto && protectedVideo;
+                const bool listening = mode == Mode::Auto && state_.usingSound;
                 switch (capture.next(frame, listening ? 0 : 50)) {
                     case ScreenCapture::Result::NewFrame:
                         protectedVideo = frame.protectedContent;
@@ -212,7 +221,11 @@ void Engine::work() {
                 }
             }
 
-            const bool useSound = mode == Mode::Sound || (mode == Mode::Auto && protectedVideo);
+            // Netflix in a browser is captured as a black picture, with or without Windows saying so.
+            if (!nearlyBlack(screen)) blackSince = 0;
+            else if (!blackSince) blackSince = now;
+            const bool hidden = protectedVideo || (blackSince && now - blackSince > kBlackMeansHidden);
+            const bool useSound = mode == Mode::Sound || (mode == Mode::Auto && hidden);
             std::vector<Rgb> target = screen;
             if (useSound) {
                 const std::vector<Rgb> bands = audio.colours(n);
@@ -222,6 +235,10 @@ void Engine::work() {
 
             if (!shown.empty() && !differs(target, shown, kSmallChange) &&
                 !(differs(target, shown, 1) && target == std::vector<Rgb>(n))) {
+                {
+                    std::lock_guard<std::mutex> guard(lock_);
+                    state_.usingSound = useSound;
+                }
                 if (useSound && pause(30)) break;
                 continue;
             }
