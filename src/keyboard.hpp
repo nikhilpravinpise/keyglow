@@ -1,0 +1,38 @@
+// What the engine needs from a keyboard. The real one is LampDevice; FakeKeyboard touches no hardware.
+#pragma once
+#include <windows.h>
+#include <string>
+#include <vector>
+
+#include "rgb.hpp"
+
+class Keyboard {
+public:
+    virtual ~Keyboard() = default;
+    virtual bool open(std::string& error) = 0;
+    virtual void close() = 0;
+    virtual int lampCount() const = 0;
+    // Horizontal centre of a lamp, 0 = left edge of the keyboard, 1 = right edge.
+    virtual float lampFraction(int lamp) const = 0;
+    virtual bool takeControl() = 0;
+    virtual bool release() = 0;
+    virtual bool show(const std::vector<Rgb>& colours) = 0;
+};
+
+// Behaves like this laptop's keyboard, including how long an update takes.
+class FakeKeyboard : public Keyboard {
+public:
+    bool open(std::string&) override { return true; }
+    void close() override {}
+    int lampCount() const override { return 4; }
+    float lampFraction(int lamp) const override {
+        static const float x[] = {0.12f, 0.25f, 0.54f, 0.93f};
+        return x[lamp];
+    }
+    bool takeControl() override { return true; }
+    bool release() override { return true; }
+    bool show(const std::vector<Rgb>&) override {
+        Sleep(140);
+        return true;
+    }
+};
