@@ -1,0 +1,297 @@
+#include "engine.hpp"
+
+#include <objbase.h>
+#include <tlhelp32.h>
+#include <algorithm>
+#include <cwchar>
+#include <deque>
+#include <memory>
+
+#include "audio.hpp"
+#include "capture.hpp"
+#include "colour.hpp"
+#include "contention.hpp"
+#include "lamp.hpp"
+
+namespace {
+
+constexpr int kSmallChange = 6;  // colour steps too small to be worth a keyboard write
+
+double milliseconds() {
+    LARGE_INTEGER f, t;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t);
+    return 1000.0 * t.QuadPart / f.QuadPart;
+}
+
+double ticksToMilliseconds(LONGLONG ticks) {
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    return 1000.0 * ticks / f.QuadPart;
+}
+
+bool dynamicLightingOn() {
+    DWORD value = 0, size = sizeof(value);
+    const LSTATUS status = RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Lighting", L"AmbientLightingEnabled",
+                                        RRF_RT_REG_DWORD, nullptr, &value, &size);
+    return status != ERROR_SUCCESS || value != 0;  // Windows treats a missing value as on
+}
+
+bool processRunning(const wchar_t* name) {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return false;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    bool found = false;
+    for (BOOL more = Process32FirstW(snapshot, &entry); more && !found; more = Process32NextW(snapshot, &entry))
+        found = _wcsicmp(entry.szExeFile, name) == 0;
+    CloseHandle(snapshot);
+    return found;
+}
+
+std::wstring widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+
+std::string narrow(const std::wstring& s) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0, nullptr, nullptr);
+    std::string out(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+double median(std::deque<double> values) {
+    if (values.empty()) return 0;
+    std::sort(values.begin(), values.end());
+    return values[values.size() / 2];
+}
+
+}  // namespace
+
+std::wstring whyUnsafe() {
+    if (dynamicLightingOn())
+        return L"Turn off Dynamic Lighting first: Settings > Personalisation > Dynamic Lighting. "
+               L"Two programs writing to this keyboard at once can crash Windows.";
+    for (const wchar_t* other : {L"OpenRGB.exe", L"SignalRgb.exe"})
+        if (processRunning(other))
+            return std::wstring(L"Close ") + other +
+                   L" first. Two programs writing to this keyboard at once can crash Windows.";
+    return {};
+}
+
+Engine::Engine(HWND notify, UINT message, EngineOptions options)
+    : notify_(notify), message_(message), options_(std::move(options)),
+      stopEvent_(CreateEventW(nullptr, TRUE, FALSE, nullptr)) {
+    if (!options_.logPath.empty()) log_ = _wfopen(options_.logPath.c_str(), L"a");
+}
+
+Engine::~Engine() {
+    stop();
+    if (log_) std::fclose(log_);
+    CloseHandle(stopEvent_);
+}
+
+void Engine::log(const std::string& line) {
+    if (!log_) return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    std::fprintf(log_, "%04d-%02d-%02d %02d:%02d:%02d.%03d %s\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+                 t.wSecond, t.wMilliseconds, line.c_str());
+    std::fflush(log_);
+}
+
+void Engine::setOffColour(Rgb colour) {
+    std::lock_guard<std::mutex> guard(lock_);
+    off_ = colour;
+}
+
+Snapshot Engine::snapshot() {
+    std::lock_guard<std::mutex> guard(lock_);
+    Snapshot s = state_;
+    s.running = running_;
+    return s;
+}
+
+void Engine::start() {
+    if (running_) return;
+    if (thread_.joinable()) thread_.join();
+    ResetEvent(stopEvent_);
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        state_.problem.clear();
+        state_.delayMs = 0;
+    }
+    running_ = true;
+    thread_ = std::thread([this] { work(); });
+}
+
+void Engine::stop() {
+    SetEvent(stopEvent_);
+    if (thread_.joinable()) thread_.join();
+    running_ = false;
+}
+
+void Engine::fail(const std::wstring& problem) {
+    log("stopped: " + narrow(problem));
+    std::lock_guard<std::mutex> guard(lock_);
+    state_.problem = problem;
+}
+
+void Engine::work() {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+
+    std::unique_ptr<Keyboard> keyboard;
+    if (options_.preview) keyboard = std::make_unique<FakeKeyboard>();
+    else keyboard = std::make_unique<LampDevice>();
+
+    std::string error;
+    std::wstring unsafe = options_.preview ? std::wstring() : whyUnsafe();
+    if (!unsafe.empty()) {
+        fail(unsafe);
+    } else if (!keyboard->open(error)) {
+        fail(L"Keyboard: " + widen(error));
+    } else if (!keyboard->takeControl()) {
+        fail(L"The keyboard refused to hand over its lights.");
+    } else {
+        log(options_.preview ? "started (preview, keyboard untouched)" : "started");
+        const int n = keyboard->lampCount();
+        std::vector<float> lampX;
+        for (int i = 0; i < n; ++i) lampX.push_back(keyboard->lampFraction(i));
+        {
+            std::lock_guard<std::mutex> guard(lock_);
+            state_.lampX = lampX;
+            state_.zones.assign(n, Rgb{});
+        }
+        // Sound colours come bass to treble; give them to the lamps from left to right.
+        std::vector<int> leftToRight;
+        for (int i = 0; i < n; ++i) leftToRight.push_back(i);
+        std::sort(leftToRight.begin(), leftToRight.end(), [&](int a, int b) { return lampX[a] < lampX[b]; });
+
+        ScreenCapture capture;
+        AudioLoopback audio;
+        ContentionWatch watch;
+        std::vector<Rgb> screen(n), shown;
+        std::deque<double> writes, delays;
+        bool protectedVideo = false, firstWrite = true;
+        ULONGLONG checked = 0, lost = 0;
+        LONGLONG presentTime = 0;
+        long updates = 0;
+
+        while (!pause(0)) {
+            const ULONGLONG now = GetTickCount64();
+            if (!options_.preview && now - checked >= 1000) {
+                checked = now;
+                unsafe = whyUnsafe();
+                if (!unsafe.empty()) {
+                    fail(unsafe);
+                    break;
+                }
+            }
+
+            const Mode mode = static_cast<Mode>(mode_.load());
+            bool fresh = false;
+            if (mode != Mode::Sound) {
+                ScreenCapture::Frame frame;
+                const bool listening = mode == Mode::Auto && protectedVideo;
+                switch (capture.next(frame, listening ? 0 : 50)) {
+                    case ScreenCapture::Result::NewFrame:
+                        protectedVideo = frame.protectedContent;
+                        screen = zoneColours(frame.image, lampX);
+                        presentTime = frame.presentTime;
+                        fresh = true;
+                        lost = 0;
+                        break;
+                    case ScreenCapture::Result::NoChange:
+                        lost = 0;
+                        break;
+                    case ScreenCapture::Result::Unavailable:
+                        // Lock screen or admin prompt: after a second, go dark rather than freeze.
+                        if (!lost) lost = now;
+                        else if (now - lost > 1000) screen.assign(n, Rgb{});
+                        if (pause(100)) continue;
+                        break;
+                }
+            }
+
+            const bool useSound = mode == Mode::Sound || (mode == Mode::Auto && protectedVideo);
+            std::vector<Rgb> target = screen;
+            if (useSound) {
+                const std::vector<Rgb> bands = audio.colours(n);
+                for (int i = 0; i < n; ++i) target[leftToRight[i]] = bands[i];
+                fresh = false;
+            }
+
+            if (!shown.empty() && !differs(target, shown, kSmallChange) &&
+                !(differs(target, shown, 1) && target == std::vector<Rgb>(n))) {
+                if (useSound && pause(30)) break;
+                continue;
+            }
+
+            const double before = milliseconds();
+            if (!keyboard->show(target)) {
+                fail(L"The keyboard stopped accepting colours. Turn KeyGlow on again to retry.");
+                break;
+            }
+            const double took = milliseconds() - before;
+            shown = target;
+            ++updates;
+
+            // The first write after taking control includes a one second wait inside HP's driver.
+            if (!firstWrite) {
+                writes.push_back(took);
+                if (writes.size() > 64) writes.pop_front();
+                if (fresh && presentTime) {
+                    LARGE_INTEGER t;
+                    QueryPerformanceCounter(&t);
+                    delays.push_back(ticksToMilliseconds(t.QuadPart - presentTime));
+                    if (delays.size() > 64) delays.pop_front();
+                }
+                if (took > 3000) {
+                    fail(L"The keyboard is responding very slowly, so KeyGlow stopped to stay safe.");
+                    break;
+                }
+                if (watch.slow(took)) {
+                    log("another program seems to be writing to the keyboard, backing off");
+                    if (pause(1500)) break;
+                }
+            }
+            firstWrite = false;
+
+            {
+                std::lock_guard<std::mutex> guard(lock_);
+                state_.zones = target;
+                state_.usingSound = useSound;
+                state_.delayMs = static_cast<int>(median(delays) + 0.5);
+            }
+            if (options_.everyFrame) {
+                std::string line = useSound ? "sound" : "screen";
+                char part[64];
+                for (const Rgb& c : target) {
+                    std::snprintf(part, sizeof(part), " #%02X%02X%02X", c.r, c.g, c.b);
+                    line += part;
+                }
+                std::snprintf(part, sizeof(part), " write=%.0fms delay=%.0fms", took,
+                              delays.empty() ? 0.0 : delays.back());
+                log(line + part);
+            }
+            PostMessageW(notify_, message_, 0, 0);
+        }
+
+        // Leave the keys in the chosen resting colour and hand them back.
+        Rgb off;
+        {
+            std::lock_guard<std::mutex> guard(lock_);
+            off = off_;
+            state_.zones.assign(n, off);
+        }
+        keyboard->show(std::vector<Rgb>(n, off));
+        keyboard->release();
+        char summary[160];
+        std::snprintf(summary, sizeof(summary), "finished: %ld updates, typical write %.0f ms, screen to keys %.0f ms",
+                      updates, median(writes), median(delays));
+        log(summary);
+    }
+    keyboard->close();
+    running_ = false;
+    PostMessageW(notify_, message_, 0, 0);
+    CoUninitialize();
+}
