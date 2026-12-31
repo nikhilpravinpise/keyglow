@@ -82,6 +82,15 @@ Rgb zoneColour(const Image& im, int left, int top, int right, int bottom) {
 
 }  // namespace
 
+bool mostlyBlack(const Image& image) {
+    if (!image.bgra || image.width < 1 || image.height < 1) return true;
+    int dark = 0;
+    for (int y = 0; y < image.height; ++y)
+        for (int x = 0; x < image.width; ++x)
+            if (brightest(image, x, y) <= 24.0f / 255) ++dark;
+    return dark * 10 >= image.width * image.height * 9;
+}
+
 std::vector<Rgb> zoneColours(const Image& image, const std::vector<float>& lampX) {
     std::vector<Rgb> out(lampX.size());
     if (!image.bgra || image.width < 1 || image.height < 1 || lampX.empty()) return out;

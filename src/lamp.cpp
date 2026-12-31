@@ -42,7 +42,8 @@ void encodeMultiUpdate(std::vector<uint8_t>& report, uint8_t reportId, const std
         channels[0] = scale(colours[id].r, lamps[id].redLevels);
         channels[1] = scale(colours[id].g, lamps[id].greenLevels);
         channels[2] = scale(colours[id].b, lamps[id].blueLevels);
-        channels[3] = lamps[id].intensityLevels;
+        // HP's driver multiplies each colour by intensity / 255, whatever the lamp reports.
+        channels[3] = 255;
     }
 }
 
@@ -88,8 +89,12 @@ bool LampDevice::openPath(const wchar_t* path, std::string& error) {
     CloseHandle(probe);
     if (!isLampArray) return false;
 
-    handle_ = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                          OPEN_EXISTING, 0, nullptr);
+    // Alone if possible: then no other program can queue requests behind ours.
+    handle_ = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    exclusive_ = handle_ != INVALID_HANDLE_VALUE;
+    if (!exclusive_)
+        handle_ = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                              OPEN_EXISTING, 0, nullptr);
     if (handle_ == INVALID_HANDLE_VALUE) {
         error = "the lighting keyboard cannot be opened (error " + std::to_string(GetLastError()) + ")";
         return false;
@@ -209,7 +214,15 @@ ULONG LampDevice::get(const std::vector<uint8_t>& report, USAGE collection, USAG
 }
 
 bool LampDevice::sendFeature(std::vector<uint8_t>& report) {
-    return gate_.run([&] { return HidD_SetFeature(handle_, report.data(), (ULONG)report.size()) != FALSE; });
+    return gate_.run([&] {
+        LARGE_INTEGER frequency, start, end;
+        QueryPerformanceFrequency(&frequency);
+        QueryPerformanceCounter(&start);
+        const bool ok = HidD_SetFeature(handle_, report.data(), (ULONG)report.size()) != FALSE;
+        QueryPerformanceCounter(&end);
+        lastWriteMs_ = 1000.0 * (end.QuadPart - start.QuadPart) / frequency.QuadPart;
+        return ok;
+    });
 }
 
 bool LampDevice::readFeature(std::vector<uint8_t>& report) {
@@ -225,10 +238,13 @@ bool LampDevice::setAutonomous(bool on) {
 
 bool LampDevice::show(const std::vector<Rgb>& colours) {
     if (!isOpen() || colours.size() != lamps_.size()) return false;
+    double slowest = 0;
     for (int first = 0; first < lampCount(); first += kLampsPerReport) {
         std::vector<uint8_t> report(caps_.FeatureReportByteLength);
         encodeMultiUpdate(report, static_cast<uint8_t>(multiReport_), colours, lamps_, first);
         if (!sendFeature(report)) return false;
+        if (lastWriteMs_ > slowest) slowest = lastWriteMs_;
     }
+    lastWriteMs_ = slowest;
     return true;
 }

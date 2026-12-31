@@ -11,25 +11,12 @@
 #include "capture.hpp"
 #include "colour.hpp"
 #include "contention.hpp"
+#include "hidden.hpp"
 #include "lamp.hpp"
 
 namespace {
 
 constexpr int kSmallChange = 6;  // colour steps too small to be worth a keyboard write
-constexpr ULONGLONG kBlackMeansHidden = 4000;  // ms of black picture before Auto listens instead
-
-bool nearlyBlack(const std::vector<Rgb>& zones) {
-    for (const Rgb& c : zones)
-        if (c.r > 24 || c.g > 24 || c.b > 24) return false;
-    return true;
-}
-
-double milliseconds() {
-    LARGE_INTEGER f, t;
-    QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&t);
-    return 1000.0 * t.QuadPart / f.QuadPart;
-}
 
 double ticksToMilliseconds(LONGLONG ticks) {
     LARGE_INTEGER f;
@@ -159,7 +146,9 @@ void Engine::work() {
     } else if (!keyboard->takeControl()) {
         fail(L"The keyboard refused to hand over its lights.");
     } else {
-        log(options_.preview ? "started (preview, keyboard untouched)" : "started");
+        log(options_.preview          ? "started (preview, keyboard untouched)"
+            : keyboard->exclusive() ? "started, keyboard held exclusively"
+                                    : "started, keyboard shared with other programs");
         const int n = keyboard->lampCount();
         std::vector<float> lampX;
         for (int i = 0; i < n; ++i) lampX.push_back(keyboard->lampFraction(i));
@@ -176,10 +165,11 @@ void Engine::work() {
         ScreenCapture capture;
         AudioLoopback audio;
         ContentionWatch watch;
+        HiddenPicture picture;
         std::vector<Rgb> screen(n), shown;
         std::deque<double> writes, delays;
-        bool protectedVideo = false, firstWrite = true;
-        ULONGLONG checked = 0, lost = 0, blackSince = 0;
+        bool protectedVideo = false, dark = false, firstWrite = true;
+        ULONGLONG checked = 0, lost = 0;
         LONGLONG presentTime = 0;
         long updates = 0;
 
@@ -197,6 +187,7 @@ void Engine::work() {
             const Mode mode = static_cast<Mode>(mode_.load());
             bool fresh = false;
             if (options_.blank) {
+                dark = true;
                 if (pause(30)) break;
             } else if (mode != Mode::Sound) {
                 ScreenCapture::Frame frame;
@@ -205,6 +196,7 @@ void Engine::work() {
                     case ScreenCapture::Result::NewFrame:
                         protectedVideo = frame.protectedContent;
                         screen = zoneColours(frame.image, lampX);
+                        dark = mostlyBlack(frame.image);
                         presentTime = frame.presentTime;
                         fresh = true;
                         lost = 0;
@@ -215,16 +207,13 @@ void Engine::work() {
                     case ScreenCapture::Result::Unavailable:
                         // Lock screen or admin prompt: after a second, go dark rather than freeze.
                         if (!lost) lost = now;
-                        else if (now - lost > 1000) screen.assign(n, Rgb{});
+                        else if (now - lost > 1000) screen.assign(n, Rgb{}), dark = false;
                         if (pause(100)) continue;
                         break;
                 }
             }
 
-            // Netflix in a browser is captured as a black picture, with or without Windows saying so.
-            if (!nearlyBlack(screen)) blackSince = 0;
-            else if (!blackSince) blackSince = now;
-            const bool hidden = protectedVideo || (blackSince && now - blackSince > kBlackMeansHidden);
+            const bool hidden = picture.update(dark, now) || protectedVideo;
             const bool useSound = mode == Mode::Sound || (mode == Mode::Auto && hidden);
             std::vector<Rgb> target = screen;
             if (useSound) {
@@ -243,16 +232,31 @@ void Engine::work() {
                 continue;
             }
 
-            const double before = milliseconds();
+            // Checked before every write: Dynamic Lighting can be switched on at any moment.
+            if (!options_.preview && dynamicLightingOn()) {
+                checked = 0;
+                continue;
+            }
             if (!keyboard->show(target)) {
                 fail(L"The keyboard stopped accepting colours. Turn KeyGlow on again to retry.");
                 break;
             }
-            const double took = milliseconds() - before;
+            const double took = keyboard->lastWriteMs();
             shown = target;
             ++updates;
 
-            // The first write after taking control includes a one second wait inside HP's driver.
+            const auto verdict = watch.check(took, firstWrite, now);
+            if (verdict != ContentionWatch::Verdict::Fine) {
+                char note[96];
+                std::snprintf(note, sizeof(note), "slow write (%.0f ms): another program may be writing", took);
+                log(note);
+                if (verdict == ContentionWatch::Verdict::Stop) {
+                    fail(L"Another program seems to be writing to the keyboard, so KeyGlow stopped to avoid a crash.");
+                    break;
+                }
+                if (pause(1500)) break;
+            }
+            // The first write includes a one second wait inside HP's driver, so it is not typical.
             if (!firstWrite) {
                 writes.push_back(took);
                 if (writes.size() > 64) writes.pop_front();
@@ -261,14 +265,6 @@ void Engine::work() {
                     QueryPerformanceCounter(&t);
                     delays.push_back(ticksToMilliseconds(t.QuadPart - presentTime));
                     if (delays.size() > 64) delays.pop_front();
-                }
-                if (took > 3000) {
-                    fail(L"The keyboard is responding very slowly, so KeyGlow stopped to stay safe.");
-                    break;
-                }
-                if (watch.slow(took)) {
-                    log("another program seems to be writing to the keyboard, backing off");
-                    if (pause(1500)) break;
                 }
             }
             firstWrite = false;
@@ -300,7 +296,7 @@ void Engine::work() {
             off = off_;
             state_.zones.assign(n, off);
         }
-        keyboard->show(std::vector<Rgb>(n, off));
+        if (options_.preview || !dynamicLightingOn()) keyboard->show(std::vector<Rgb>(n, off));
         keyboard->release();
         char summary[160];
         std::snprintf(summary, sizeof(summary), "finished: %ld updates, typical write %.0f ms, screen to keys %.0f ms",

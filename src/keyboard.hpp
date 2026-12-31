@@ -17,6 +17,10 @@ public:
     virtual bool takeControl() = 0;
     virtual bool release() = 0;
     virtual bool show(const std::vector<Rgb>& colours) = 0;
+    // How long the device took over the last show(), without any waiting of our own.
+    virtual double lastWriteMs() const = 0;
+    // True when no other program can open the keyboard while we hold it.
+    virtual bool exclusive() const { return false; }
 };
 
 // Behaves like this laptop's keyboard, including how long an update takes.
@@ -35,4 +39,5 @@ public:
         Sleep(140);
         return true;
     }
+    double lastWriteMs() const override { return 125; }
 };

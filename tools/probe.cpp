@@ -15,6 +15,7 @@ int main(int argc, char** argv) {
         std::printf("error: %s\n", error.c_str());
         return 1;
     }
+    std::printf("keyboard %s\n", keyboard.exclusive() ? "held exclusively" : "shared with another program");
     const int n = keyboard.lampCount();
     for (int i = 0; i < n; ++i) {
         const LampInfo& l = keyboard.lamp(i);
@@ -35,7 +36,7 @@ int main(int argc, char** argv) {
         std::vector<Rgb> pattern;
         for (int i = 0; i < n; ++i) pattern.push_back(order[i % 4]);
         ok = keyboard.show(pattern);
-        std::printf("red green blue yellow: %s\n", ok ? "sent" : "FAILED");
+        std::printf("red green blue yellow: %s (%.0f ms)\n", ok ? "sent" : "FAILED", keyboard.lastWriteMs());
         Sleep(8000);
         ok = keyboard.show(std::vector<Rgb>(n, Rgb{212, 120, 0})) && ok;
     }

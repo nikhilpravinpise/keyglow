@@ -12,3 +12,6 @@ struct Image {
 
 // lampX: horizontal centre of each lamp, 0..1, in lamp order.
 std::vector<Rgb> zoneColours(const Image& image, const std::vector<float>& lampX);
+
+// At least nine tenths of the picture is black: subtitles on an otherwise blanked video still count.
+bool mostlyBlack(const Image& image);

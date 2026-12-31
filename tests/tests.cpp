@@ -9,6 +9,7 @@
 #include "../src/colour.hpp"
 #include "../src/contention.hpp"
 #include "../src/gate.hpp"
+#include "../src/hidden.hpp"
 #include "../src/lamp.hpp"
 #include "../src/sound.hpp"
 
@@ -28,19 +29,28 @@ static volatile LONG* sharedCounters() {
     return static_cast<volatile LONG*>(MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, 64));
 }
 
+// System-wide microseconds (wraps after 35 minutes, which the subtraction below tolerates).
+static LONG microseconds() {
+    LARGE_INTEGER frequency, now;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&now);
+    return static_cast<LONG>(now.QuadPart * 1000000 / frequency.QuadPart);
+}
+
 static int gateWorker() {
     volatile LONG* shared = sharedCounters();
     auto hammer = [shared] {
         RequestGate gate(L"Local\\KeyGlowTest.Gate");
         for (int i = 0; i < 6; ++i)
             gate.run([shared] {
-                const DWORD now = GetTickCount();
+                const LONG now = microseconds();
                 if (InterlockedCompareExchange(&shared[0], 1, 0) != 0) InterlockedIncrement(&shared[1]);
-                const DWORD last = static_cast<DWORD>(shared[2]);
-                // GetTickCount moves in steps of up to 16 ms, so only a near-zero gap is conclusive.
-                if (last && now - last == 0) InterlockedIncrement(&shared[3]);
+                const LONG last = shared[2];
+                // Sleep can end a little early, so allow 2 ms under the pause.
+                if (last && now - last < static_cast<LONG>(RequestGate::kPauseMs - 2) * 1000)
+                    InterlockedIncrement(&shared[3]);
                 Sleep(2);
-                InterlockedExchange(&shared[2], static_cast<LONG>(GetTickCount()));
+                InterlockedExchange(&shared[2], microseconds());
                 InterlockedExchange(&shared[0], 0);
                 InterlockedIncrement(&shared[4]);
                 return true;
@@ -83,6 +93,9 @@ static void testReport() {
     CHECK(report[3] == 0 && report[5] == 1 && report[7] == 2 && report[9] == 3, "report: lamp ids");
     CHECK(report[19] == 1 && report[20] == 2 && report[21] == 3 && report[22] == 255, "report: first lamp channels");
     CHECK(report[31] == 10 && report[34] == 255 && report[35] == 0, "report: last lamp, rest empty");
+    lamps[0].intensityLevels = 1;
+    encodeMultiUpdate(report, 4, {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}}, lamps, 0);
+    CHECK(report[22] == 255, "report: full intensity even if the lamp reports one level");
 }
 
 // ------------------------------------------------------------------ colour
@@ -145,12 +158,36 @@ static void testSound() {
 }
 
 static void testContention() {
+    using Verdict = ContentionWatch::Verdict;
     ContentionWatch watch;
-    bool fired = false;
-    for (int i = 0; i < 40; ++i) fired = watch.slow(125 + i % 3) || fired;
-    CHECK(!fired, "contention: normal updates pass");
-    CHECK(!watch.slow(260) && !watch.slow(126), "contention: one slow update is tolerated");
-    CHECK(!watch.slow(260) && watch.slow(255), "contention: two slow updates in a row are caught");
+    CHECK(watch.check(1130, true, 0) == Verdict::Fine, "contention: the driver's slow first write is expected");
+    bool fine = true;
+    for (int i = 0; i < 40; ++i) fine = watch.check(125 + i % 3, false, 1000 + i * 140) == Verdict::Fine && fine;
+    CHECK(fine, "contention: normal writes pass");
+
+    ContentionWatch busy;  // someone else is writing from the very start
+    CHECK(busy.check(250, false, 0) == Verdict::BackOff, "contention: the first slow write backs off at once");
+    CHECK(busy.check(250, false, 2000) == Verdict::BackOff, "contention: and again");
+    CHECK(busy.check(250, false, 4000) == Verdict::Stop, "contention: the third within a minute stops");
+    CHECK(busy.check(250, false, 200000) == Verdict::BackOff, "contention: old strikes are forgotten");
+    ContentionWatch first;
+    CHECK(first.check(2400, true, 0) == Verdict::BackOff, "contention: a far too slow first write backs off");
+}
+
+static void testHidden() {
+    Picture netflix;  // black with a line of white subtitles
+    netflix.fill(20, 40, 60, 43, 255, 255, 255);
+    CHECK(mostlyBlack(Image{netflix.w, netflix.h, netflix.w * 4, netflix.data.data()}),
+          "hidden: subtitles on black still count as black");
+    Picture dim;
+    dim.fill(0, 0, 80, 50, 40, 30, 30);
+    CHECK(!mostlyBlack(Image{dim.w, dim.h, dim.w * 4, dim.data.data()}), "hidden: a dim scene is not black");
+
+    HiddenPicture picture;
+    CHECK(!picture.update(true, 10000) && !picture.update(true, 13000), "hidden: a short black cut is ignored");
+    CHECK(picture.update(true, 14100), "hidden: four seconds of black listens instead");
+    CHECK(picture.update(false, 15000) && picture.update(true, 15500), "hidden: one bright flash does not switch back");
+    CHECK(picture.update(false, 16000) && !picture.update(false, 17100), "hidden: a second of picture switches back");
 }
 
 int main(int argc, char** argv) {
@@ -161,6 +198,7 @@ int main(int argc, char** argv) {
     testColour();
     testSound();
     testContention();
+    testHidden();
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures ? 1 : 0;
 }

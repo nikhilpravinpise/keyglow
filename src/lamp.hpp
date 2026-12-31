@@ -40,6 +40,8 @@ public:
     bool release() override { return setAutonomous(true); }
     // Sets every lamp. colours.size() must equal lampCount().
     bool show(const std::vector<Rgb>& colours) override;
+    double lastWriteMs() const override { return lastWriteMs_; }
+    bool exclusive() const override { return exclusive_; }
 
 private:
     bool openPath(const wchar_t* path, std::string& error);
@@ -60,4 +62,6 @@ private:
     std::vector<LampInfo> lamps_;
     int boxWidth_ = 0;
     int multiReport_ = -1, controlReport_ = -1;
+    double lastWriteMs_ = 0;
+    bool exclusive_ = false;
 };
