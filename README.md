@@ -4,8 +4,8 @@ The keyboard of this laptop (HP HyperX OMEN 15, 4 zones) takes the colours of th
 It is off until you turn it on, and it never starts by itself.
 
 - **Turn on or off:** the button, or `Ctrl+Alt+L` anywhere. Minimise to keep it in the tray; close to quit.
-- **Auto:** follows the screen. While the picture is black (Netflix in a browser is captured as black) it
-  follows the sound instead. **Screen** and **Sound** force one of the two.
+- **Auto:** follows the screen. After 4 seconds of black picture (Netflix in a browser is captured as
+  black) it follows the sound instead. **Screen** and **Sound** force one of the two.
 - **Speed:** about 7 to 8 updates a second, roughly 150 ms behind the screen. That is the keyboard's own limit:
   one update takes about 125 ms inside HP's firmware.
 
@@ -16,7 +16,8 @@ bluescreen Windows (bugcheck 0x7F, seen on 2027-01-01). KeyGlow sends one reques
 and stops at the first sign of another writer. It cannot fix the driver, so while it runs:
 
 - keep Windows **Dynamic Lighting** off (KeyGlow refuses to start otherwise),
-- do not run other RGB software (OpenRGB, SignalRGB, effects in HP Light Studio).
+- do not run other RGB software (OpenRGB, SignalRGB, effects in HP Light Studio),
+- turn off keyboard lighting effects in games that support Dynamic Lighting.
 
 Never write a tool that talks to this keyboard from several threads or processes without `src/gate.hpp`.
 

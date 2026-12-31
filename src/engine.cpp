@@ -207,7 +207,7 @@ void Engine::work() {
                 }
             }
 
-            const bool hidden = picture.update(dark, protectedVideo, now);
+            const bool hidden = picture.update(dark, now);
             const bool useSound = mode == Mode::Sound || (mode == Mode::Auto && hidden);
             std::vector<Rgb> target = screen;
             if (useSound) {

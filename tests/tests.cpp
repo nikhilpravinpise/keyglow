@@ -189,19 +189,11 @@ static void testHidden() {
     dim.fill(0, 0, 80, 50, 40, 30, 30);
     CHECK(!mostlyBlack(Image{dim.w, dim.h, dim.w * 4, dim.data.data()}), "hidden: a dim scene is not black");
 
-    HiddenPicture flicker;  // Windows reports masked content on some frames and not on others
-    bool switched = false;
-    for (int i = 0; i < 60; ++i) switched = flicker.update(false, i % 2 == 0, 10000 + i * 150) || switched;
-    CHECK(!switched, "hidden: a flickering protected flag never leaves a visible picture");
-    HiddenPicture masked;
-    CHECK(masked.update(true, true, 10000), "hidden: black and masked listens at once");
-    CHECK(masked.update(true, false, 10150), "hidden: and stays while black");
-
     HiddenPicture picture;
-    CHECK(!picture.update(true, false, 10000) && !picture.update(true, false, 13000), "hidden: a short black cut is ignored");
-    CHECK(picture.update(true, false, 14100), "hidden: four seconds of black listens instead");
-    CHECK(picture.update(false, false, 15000) && picture.update(true, false, 15500), "hidden: one bright flash does not switch back");
-    CHECK(picture.update(false, false, 16000) && !picture.update(false, false, 17100), "hidden: a second of picture switches back");
+    CHECK(!picture.update(true, 10000) && !picture.update(true, 13000), "hidden: a short black cut is ignored");
+    CHECK(picture.update(true, 14100), "hidden: four seconds of black listens instead");
+    CHECK(picture.update(false, 15000) && picture.update(true, 15500), "hidden: one bright flash does not switch back");
+    CHECK(picture.update(false, 16000) && !picture.update(false, 17100), "hidden: a second of picture switches back");
 }
 
 static void testSafety() {

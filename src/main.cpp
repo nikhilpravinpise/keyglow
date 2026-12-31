@@ -394,7 +394,7 @@ std::wstring folderOfExe() {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
-    bool turnOn = false, quit = false;
+    bool turnOn = false, quit = false, capturable = false;
     EngineOptions options;
     options.logPath = folderOfExe() + L"keyglow.log";
     app.settings = folderOfExe() + L"keyglow.ini";
@@ -409,6 +409,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         else if (a == L"--quit") quit = true;
         else if (a == L"--preview") options.preview = app.preview = true;
         else if (a == L"--blank") options.blank = true;
+        else if (a == L"--capturable") capturable = true;  // for test screenshots
         else if (a == L"--log" && i + 1 < argc) options.logPath = argv[++i], options.everyFrame = true;
         else if (a == L"--mode" && i + 1 < argc) {
             const std::wstring m = argv[++i];
@@ -445,6 +446,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     DwmSetWindowAttribute(app.window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
     const COLORREF caption = RGB(18, 20, 25);
     DwmSetWindowAttribute(app.window, 35 /* DWMWA_CAPTION_COLOR */, &caption, sizeof(caption));
+
+    // Keep our own window out of the capture, or the colours it shows would feed back into the keys.
+    if (!(capturable && app.preview)) SetWindowDisplayAffinity(app.window, 0x11 /* WDA_EXCLUDEFROMCAPTURE */);
 
     app.engine = std::make_unique<Engine>(app.window, kEngineMessage, options);
     app.engine->setMode(app.mode);

@@ -11,6 +11,7 @@ public static class Win {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
     public struct RECT { public int Left, Top, Right, Bottom; }
 }
 '@
@@ -54,6 +55,10 @@ foreach ($step in @(@('red', 'Red', $null), @('green', 'Lime', $null), @('blue',
     $form.BackColor = [Drawing.Color]::$($step[1])
     if ($step[2]) { $right.BackColor = [Drawing.Color]::$($step[2]); $right.Visible = $true } else { $right.Visible = $false }
     $form.Refresh()
+    # During the split, KeyGlow's own window sits on top of the blue half: it must not see itself.
+    $own = [Win]::FindWindow('KeyGlow.Window', [NullString]::Value)
+    if ($step[0] -eq 'split') { [void][Win]::SetWindowPos($own, [IntPtr](-1), [int]($bounds.Width * 0.62), [int]($bounds.Height * 0.12), 0, 0, 0x11) }
+    else { [void][Win]::SetWindowPos($own, [IntPtr](-2), 0, 0, 0, 0, 0x13); $form.BringToFront() }
     $marks += [pscustomobject]@{ name = $step[0]; at = Get-Date }
     for ($i = 0; $i -lt 20; $i++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
     if ($step[0] -eq 'split') { Save-AppWindow (Join-Path $Out 'split.png') }
@@ -71,13 +76,12 @@ $frames = foreach ($l in $lines) {
         [pscustomobject]@{ at = [datetime]::ParseExact($matches[1], 'yyyy-MM-dd HH:mm:ss.fff', $null); zones = "$($matches[2]) $($matches[3]) $($matches[4]) $($matches[5])"; delay = [int]$matches[7] }
     }
 }
-$expected = @{ red = '#FF0000 #FF0000 #FF0000 #FF0000'; green = '#00FF00 #00FF00 #00FF00 #00FF00'; blue = '#0000FF #0000FF #0000FF #0000FF'; white = '#FFFFFF #FFFFFF #FFFFFF #FFFFFF'; black = '#000000 #000000 #000000 #000000' }
+$expected = @{ split = '#FF0000 #FF0000 #3500FF #0000FF'; red = '#FF0000 #FF0000 #FF0000 #FF0000'; green = '#00FF00 #00FF00 #00FF00 #00FF00'; blue = '#0000FF #0000FF #0000FF #0000FF'; white = '#FFFFFF #FFFFFF #FFFFFF #FFFFFF'; black = '#000000 #000000 #000000 #000000' }
 foreach ($m in $marks) {
     $inStep = @($frames | Where-Object { $_.at -ge $m.at -and $_.at -le $m.end })
     $got = if ($inStep) { $inStep[-1].zones } else { '(no update)' }
     $delay = if ($inStep) { $inStep[0].delay } else { 0 }
-    if ($m.name -eq 'split') { $z = $got -split ' '; $ok = $z[0] -eq '#FF0000' -and $z[1] -eq '#FF0000' -and $z[3] -eq '#0000FF' }
-    else { $ok = $got -eq $expected[$m.name] }
+    $ok = $got -eq $expected[$m.name]
     if (-not $ok) { $failed++ }
     '{0,-6} {1}  first reaction {2} ms  {3}' -f $m.name, $got, $delay, $(if ($ok) { 'ok' } else { 'WRONG' })
 }
