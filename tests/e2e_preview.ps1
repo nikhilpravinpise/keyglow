@@ -22,7 +22,7 @@ $log = Join-Path $Out 'run.log'
 if (Test-Path $log) { Remove-Item -LiteralPath $log }
 
 function Save-AppWindow($path) {
-    $h = [Win]::FindWindow('KeyGlow.Window', [NullString]::Value)
+    $h = [Win]::FindWindow('KeyGlow.Preview.Window', [NullString]::Value)
     if ($h -eq [IntPtr]::Zero) { throw 'the KeyGlow window was not found' }
     $r = New-Object Win+RECT
     [void][Win]::GetWindowRect($h, [ref]$r)
@@ -57,7 +57,7 @@ foreach ($step in @(@('red', 'Red', $null), @('green', 'Lime', $null), @('blue',
     if ($step[2]) { $right.BackColor = [Drawing.Color]::$($step[2]); $right.Visible = $true } else { $right.Visible = $false }
     $form.Refresh()
     # During the split, KeyGlow's own window sits on top of the blue half: it must not see itself.
-    $own = [Win]::FindWindow('KeyGlow.Window', [NullString]::Value)
+    $own = [Win]::FindWindow('KeyGlow.Preview.Window', [NullString]::Value)
     if ($step[0] -eq 'split') { [void][Win]::SetWindowPos($own, [IntPtr](-1), [int]($bounds.Width * 0.62), [int]($bounds.Height * 0.12), 0, 0, 0x11) }
     else { [void][Win]::SetWindowPos($own, [IntPtr](-2), 0, 0, 0, 0, 0x13); $form.BringToFront() }
     $marks += [pscustomobject]@{ name = $step[0]; at = Get-Date }
@@ -67,7 +67,7 @@ foreach ($step in @(@('red', 'Red', $null), @('green', 'Lime', $null), @('blue',
 }
 $form.Close()
 $cpu = (Get-Process -Id $app.Id).TotalProcessorTime.TotalSeconds
-& $Exe --quit
+& $Exe --preview --quit
 if (-not $app.WaitForExit(5000)) { throw 'the app did not quit' }
 
 # The last update logged during each step is what the keys would be showing.
@@ -110,7 +110,7 @@ $w.Close()
 $app = Start-Process $Exe -ArgumentList '--preview', '--capturable', '--blank', '--mode', 'auto', '--log', "`"$log2`"" -PassThru
 Start-Sleep -Milliseconds 900
 Add-Type 'using System.Runtime.InteropServices; public static class Keys { [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, int e); }'
-function Send-Hotkey { foreach ($k in 0x11, 0x12, 0x4C) { [Keys]::keybd_event($k, 0, 0, 0) }; foreach ($k in 0x4C, 0x12, 0x11) { [Keys]::keybd_event($k, 0, 2, 0) } }
+function Send-Hotkey { foreach ($k in 0x11, 0x10, 0x12, 0x4C) { [Keys]::keybd_event($k, 0, 0, 0) }; foreach ($k in 0x4C, 0x12, 0x10, 0x11) { [Keys]::keybd_event($k, 0, 2, 0) } }
 Send-Hotkey
 Start-Sleep -Milliseconds 800
 $player = New-Object Media.SoundPlayer $wav
@@ -120,7 +120,7 @@ Save-AppWindow (Join-Path $Out 'sound.png')
 $player.Stop()
 Send-Hotkey
 Start-Sleep -Milliseconds 800
-& $Exe --quit
+& $Exe --preview --quit
 if (-not $app.WaitForExit(5000)) { throw 'the app did not quit' }
 $auto = Get-Content $log2
 $lit = @($auto | Where-Object { $_ -match ' sound ' -and $_ -match '#(?!000000)\w{6}' }).Count
@@ -148,11 +148,11 @@ if (-not $SoundOnly) {
     $form.Show(); $form.Refresh()
     $app = Start-Process $Exe -ArgumentList '--preview', '--on', '--mode', 'screen', '--log', "`"$log3`"" -PassThru
     Start-Sleep -Milliseconds 900
-    [void][Win]::PostMessage([Win]::FindWindow('KeyGlow.Window', [NullString]::Value), 0x100, [IntPtr]0x34, [IntPtr]0)
+    [void][Win]::PostMessage([Win]::FindWindow('KeyGlow.Preview.Window', [NullString]::Value), 0x100, [IntPtr]0x34, [IntPtr]0)
     $player.Play()
     for ($i = 0; $i -lt 50; $i++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
     $player.Stop()
-    & $Exe --quit
+    & $Exe --preview --quit
     if (-not $app.WaitForExit(5000)) { throw 'the app did not quit' }
     $form.Close()
     $both = @(Get-Content $log3 | Where-Object { $_ -match ' both #' } | Select-Object -Skip 3)

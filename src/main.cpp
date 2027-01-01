@@ -1,6 +1,9 @@
 // KeyGlow: the keyboard takes the colours of the screen. Off until you turn it on.
 //
 //   KeyGlow.exe [--on] [--mode auto|screen|sound|both] [--preview] [--log file] [--quit]
+//
+// A --preview copy never touches the keyboard. It shares nothing with the real app (its own instance,
+// window, hotkey and settings), so it can be tested while the real one is running.
 #include <windows.h>
 #include <windowsx.h>
 #include <dwmapi.h>
@@ -19,7 +22,6 @@ namespace gp = Gdiplus;
 
 namespace {
 
-constexpr wchar_t kClass[] = L"KeyGlow.Window";
 constexpr UINT kEngineMessage = WM_APP + 1, kTrayMessage = WM_APP + 2, kShowMessage = WM_APP + 3;
 constexpr int kHotkey = 1, kWidth = 440, kHeight = 424;
 enum MenuId { kMenuToggle = 100, kMenuAuto, kMenuScreen, kMenuSound, kMenuBoth, kMenuOpen, kMenuQuit };
@@ -396,12 +398,8 @@ std::wstring folderOfExe() {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
-    bool turnOn = false, quit = false;
+    bool turnOn = false, quit = false, modeGiven = false;
     EngineOptions options;
-    options.logPath = folderOfExe() + L"keyglow.log";
-    app.settings = folderOfExe() + L"keyglow.ini";
-    app.mode = static_cast<Mode>(GetPrivateProfileIntW(L"keyglow", L"mode", 0, app.settings.c_str()) % kModeCount);
-    app.rest = GetPrivateProfileIntW(L"keyglow", L"rest", 0, app.settings.c_str()) % 3;
 
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -415,6 +413,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         else if (a == L"--log" && i + 1 < argc) options.logPath = argv[++i], options.everyFrame = true;
         else if (a == L"--mode" && i + 1 < argc) {
             const std::wstring m = argv[++i];
+            modeGiven = true;
             app.mode = m == L"screen"  ? Mode::Screen
                        : m == L"sound" ? Mode::Sound
                        : m == L"both"  ? Mode::Both
@@ -423,10 +422,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     }
     LocalFree(argv);
 
+    const std::wstring name = folderOfExe() + (app.preview ? L"keyglow-preview" : L"keyglow");
+    app.settings = name + L".ini";
+    if (options.logPath.empty()) options.logPath = name + L".log";
+    if (!modeGiven)
+        app.mode = static_cast<Mode>(GetPrivateProfileIntW(L"keyglow", L"mode", 0, app.settings.c_str()) % kModeCount);
+    app.rest = GetPrivateProfileIntW(L"keyglow", L"rest", 0, app.settings.c_str()) % 3;
+
     // One copy only: a second start just shows the first one's window.
-    HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\KeyGlow.App");
+    const wchar_t* const className = app.preview ? L"KeyGlow.Preview.Window" : L"KeyGlow.Window";
+    HANDLE single = CreateMutexW(nullptr, TRUE, app.preview ? L"Local\\KeyGlow.Preview" : L"Local\\KeyGlow.App");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (HWND other = FindWindowW(kClass, nullptr)) PostMessageW(other, quit ? WM_CLOSE : kShowMessage, 0, 0);
+        if (HWND other = FindWindowW(className, nullptr)) PostMessageW(other, quit ? WM_CLOSE : kShowMessage, 0, 0);
         return 0;
     }
     if (quit) return 0;
@@ -439,13 +446,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = windowProc;
     wc.hInstance = instance;
-    wc.lpszClassName = kClass;
+    wc.lpszClassName = className;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
     wc.hIconSm = static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON,
                                                GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
     RegisterClassExW(&wc);
-    app.window = CreateWindowExW(0, kClass, L"KeyGlow", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+    app.window = CreateWindowExW(0, className, L"KeyGlow", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                                  CW_USEDEFAULT, CW_USEDEFAULT, kWidth, kHeight, nullptr, nullptr, instance, nullptr);
     const BOOL dark = TRUE;
     DwmSetWindowAttribute(app.window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
@@ -468,7 +475,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     app.tray.hIcon = wc.hIconSm;
     app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     addTray();
-    app.hotkeyOk = RegisterHotKey(app.window, kHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'L') != FALSE;
+    const UINT shift = app.preview ? MOD_SHIFT : 0;
+    app.hotkeyOk = RegisterHotKey(app.window, kHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT | shift, 'L') != FALSE;
 
     ShowWindow(app.window, show);
     if (turnOn) toggle();
