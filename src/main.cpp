@@ -218,8 +218,10 @@ void drawKeyboard(gp::Graphics& g, const Snapshot& s) {
 std::wstring hintLine() {
     const std::wstring tray = L"Minimise to keep KeyGlow in the tray.";
     if (!app.hotkey.key) return tray;
-    if (!app.hotkeyOk) return hotkeyName(app.hotkey) + L" is taken by another program. " + tray;
-    return hotkeyName(app.hotkey) + L" turns it on or off anywhere. Minimise to keep it in the tray.";
+    Hotkey shown = app.hotkey;
+    if (app.preview && app.capturable) shown.modifiers &= ~MOD_SHIFT;  // screenshots show the app as it looks
+    if (!app.hotkeyOk) return hotkeyName(shown) + L" is taken by another program. " + tray;
+    return hotkeyName(shown) + L" turns it on or off anywhere. Minimise to keep it in the tray.";
 }
 
 // Everything that is not a control. The controls draw themselves.

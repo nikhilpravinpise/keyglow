@@ -215,7 +215,7 @@ void Engine::drive(Keyboard& keyboard, Hold& hold) {
     std::deque<double> writes, delays;
     bool protectedVideo = false, dark = false, blind = false, noScreen = false, usingSound = false, firstWrite = true;
     ULONGLONG checked = GetTickCount64(), lost = 0, tryScreenAt = 0, screenUsed = 0, soundUsed = 0;
-    LONGLONG presentTime = 0;
+    LONGLONG presentTime = 0, readyAt = 0;  // readyAt: when the first write, a slow one, was over
     long updates = 0;
 
     while (!pause(0)) {
@@ -353,14 +353,19 @@ void Engine::drive(Keyboard& keyboard, Hold& hold) {
         if (!firstWrite) {
             writes.push_back(took);
             if (writes.size() > 64) writes.pop_front();
-            if (fresh && presentTime) {
+            if (fresh && presentTime > readyAt) {
                 LARGE_INTEGER t;
                 QueryPerformanceCounter(&t);
                 delays.push_back(ticksToMilliseconds(t.QuadPart - presentTime));
                 if (delays.size() > 64) delays.pop_front();
             }
         }
-        firstWrite = false;
+        if (firstWrite) {
+            LARGE_INTEGER t;
+            QueryPerformanceCounter(&t);
+            readyAt = t.QuadPart;  // pictures that waited for it say nothing about the usual delay
+            firstWrite = false;
+        }
 
         {
             std::lock_guard<std::mutex> guard(lock_);
