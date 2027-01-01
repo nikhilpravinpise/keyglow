@@ -13,7 +13,7 @@ g++ "${flags[@]}" tools/probe.cpp src/lamp.cpp -o bin/probe.exe -lhid -lsetupapi
 
 if [[ -f src/main.cpp ]]; then
     windres res/keyglow.rc -O coff -o bin/keyglow.res
-    g++ "${flags[@]}" -municode -mwindows src/main.cpp src/engine.cpp src/capture.cpp src/audio.cpp \
+    g++ "${flags[@]}" -s -municode -mwindows src/main.cpp src/engine.cpp src/capture.cpp src/audio.cpp \
         src/colour.cpp src/sound.cpp src/lamp.cpp bin/keyglow.res -o bin/KeyGlow.exe \
         -lhid -lsetupapi -ld3d11 -ldxgi -lole32 -luuid -lgdiplus -ldwmapi -lshell32 -ladvapi32 -lgdi32 -luser32
 fi
