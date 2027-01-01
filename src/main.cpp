@@ -1,6 +1,6 @@
 // KeyGlow: the keyboard takes the colours of the screen. Off until you turn it on.
 //
-//   KeyGlow.exe [--on] [--mode auto|screen|sound] [--preview] [--log file] [--quit]
+//   KeyGlow.exe [--on] [--mode auto|screen|sound|both] [--preview] [--log file] [--quit]
 #include <windows.h>
 #include <windowsx.h>
 #include <dwmapi.h>
@@ -22,7 +22,7 @@ namespace {
 constexpr wchar_t kClass[] = L"KeyGlow.Window";
 constexpr UINT kEngineMessage = WM_APP + 1, kTrayMessage = WM_APP + 2, kShowMessage = WM_APP + 3;
 constexpr int kHotkey = 1, kWidth = 440, kHeight = 424;
-enum MenuId { kMenuToggle = 100, kMenuAuto, kMenuScreen, kMenuSound, kMenuOpen, kMenuQuit };
+enum MenuId { kMenuToggle = 100, kMenuAuto, kMenuScreen, kMenuSound, kMenuBoth, kMenuOpen, kMenuQuit };
 
 struct Box {
     float x, y, w, h;
@@ -35,7 +35,8 @@ constexpr Box kKeyboard{24, 84, 392, 92};
 constexpr Box kToggle{24, 196, 392, 52};
 constexpr Box kModes{24, 264, 392, 36};
 constexpr Box kSwatchArea{150, 314, 266, 30};
-enum Hit { kNone = -1, kHitToggle, kHitAuto, kHitScreen, kHitSound, kHitOrange, kHitWhite, kHitDark };
+enum Hit { kNone = -1, kHitToggle, kHitAuto, kHitScreen, kHitSound, kHitBoth, kHitOrange, kHitWhite, kHitDark };
+const wchar_t* const kModeNames[kModeCount] = {L"Auto", L"Screen", L"Sound", L"Both"};
 
 const Rgb kRest[3] = {{212, 120, 0}, {255, 255, 255}, {0, 0, 0}};
 const wchar_t* const kRestNames[3] = {L"Orange", L"White", L"Off"};
@@ -53,15 +54,15 @@ struct App {
     std::wstring settings;
 } app;
 
-Box segment(int i) { return {kModes.x + i * kModes.w / 3, kModes.y, kModes.w / 3, kModes.h}; }
+Box segment(int i) { return {kModes.x + i * kModes.w / kModeCount, kModes.y, kModes.w / kModeCount, kModes.h}; }
 Box swatch(int i) { return {kSwatchArea.x + i * 90.0f, kSwatchArea.y, 86, kSwatchArea.h}; }
 
 int hitTest(float x, float y) {
     if (kToggle.has(x, y)) return kHitToggle;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kModeCount; ++i)
         if (segment(i).has(x, y)) return kHitAuto + i;
+    for (int i = 0; i < 3; ++i)
         if (swatch(i).has(x, y)) return kHitOrange + i;
-    }
     return kNone;
 }
 
@@ -127,8 +128,10 @@ std::wstring statusLine(const Snapshot& s) {
         const std::wstring unsafe = whyUnsafe();
         return unsafe.empty() ? L"Ready. Your keyboard is left alone until you turn this on." : unsafe;
     }
-    std::wstring line = s.usingSound ? L"Following the sound" : L"Following the screen";
-    if (!s.usingSound && s.delayMs > 0) line += L"  ·  about " + std::to_wstring(s.delayMs) + L" ms behind";
+    std::wstring line = s.usingSound  ? L"Following the sound"
+                        : s.usingBoth ? L"Screen colours, bouncing to the sound"
+                                      : L"Following the screen";
+    if (!s.usingSound && !s.usingBoth && s.delayMs > 0) line += L"  ·  about " + std::to_wstring(s.delayMs) + L" ms behind";
     if (app.preview) line += L"  ·  preview only";
     return line;
 }
@@ -161,13 +164,12 @@ void paint(HDC target) {
         text(g, s.running ? L"Turn off" : L"Turn on", kToggle, 17, kInk, true, gp::StringAlignmentCenter);
 
         fill(g, kModes, 10, kPanel);
-        const wchar_t* const names[3] = {L"Auto", L"Screen", L"Sound"};
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < kModeCount; ++i) {
             const Box b = segment(i), inner{b.x + 3, b.y + 3, b.w - 6, b.h - 6};
             const bool chosen = static_cast<int>(app.mode) == i;
             if (chosen) fill(g, inner, 8, gp::Color(255, 58, 66, 92));
             else if (app.hover == kHitAuto + i) fill(g, inner, 8, kPanelHover);
-            text(g, names[i], b, 13, chosen ? kInk : kMuted, chosen, gp::StringAlignmentCenter);
+            text(g, kModeNames[i], b, 13, chosen ? kInk : kMuted, chosen, gp::StringAlignmentCenter);
         }
 
         text(g, L"When off, leave keys", {24, kSwatchArea.y, 124, kSwatchArea.h}, 12, kMuted);
@@ -236,7 +238,7 @@ void setRest(int rest) {
 
 void act(int hit) {
     if (hit == kHitToggle) toggle();
-    else if (hit >= kHitAuto && hit <= kHitSound) setMode(static_cast<Mode>(hit - kHitAuto));
+    else if (hit >= kHitAuto && hit <= kHitBoth) setMode(static_cast<Mode>(hit - kHitAuto));
     else if (hit >= kHitOrange && hit <= kHitDark) setRest(hit - kHitOrange);
 }
 
@@ -250,9 +252,8 @@ void trayMenu() {
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_STRING, kMenuToggle, app.engine->running() ? L"Turn off" : L"Turn on");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    const wchar_t* const names[3] = {L"Auto", L"Screen", L"Sound"};
-    for (int i = 0; i < 3; ++i)
-        AppendMenuW(menu, MF_STRING | (static_cast<int>(app.mode) == i ? MF_CHECKED : 0), kMenuAuto + i, names[i]);
+    for (int i = 0; i < kModeCount; ++i)
+        AppendMenuW(menu, MF_STRING | (static_cast<int>(app.mode) == i ? MF_CHECKED : 0), kMenuAuto + i, kModeNames[i]);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open KeyGlow");
     AppendMenuW(menu, MF_STRING, kMenuQuit, L"Quit");
@@ -337,6 +338,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
                 case kMenuAuto: setMode(Mode::Auto); break;
                 case kMenuScreen: setMode(Mode::Screen); break;
                 case kMenuSound: setMode(Mode::Sound); break;
+                case kMenuBoth: setMode(Mode::Both); break;
                 case kMenuOpen: showWindow(); break;
                 case kMenuQuit: DestroyWindow(window); break;
             }
@@ -398,7 +400,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     EngineOptions options;
     options.logPath = folderOfExe() + L"keyglow.log";
     app.settings = folderOfExe() + L"keyglow.ini";
-    app.mode = static_cast<Mode>(GetPrivateProfileIntW(L"keyglow", L"mode", 0, app.settings.c_str()) % 3);
+    app.mode = static_cast<Mode>(GetPrivateProfileIntW(L"keyglow", L"mode", 0, app.settings.c_str()) % kModeCount);
     app.rest = GetPrivateProfileIntW(L"keyglow", L"rest", 0, app.settings.c_str()) % 3;
 
     int argc = 0;
@@ -413,7 +415,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         else if (a == L"--log" && i + 1 < argc) options.logPath = argv[++i], options.everyFrame = true;
         else if (a == L"--mode" && i + 1 < argc) {
             const std::wstring m = argv[++i];
-            app.mode = m == L"screen" ? Mode::Screen : m == L"sound" ? Mode::Sound : Mode::Auto;
+            app.mode = m == L"screen"  ? Mode::Screen
+                       : m == L"sound" ? Mode::Sound
+                       : m == L"both"  ? Mode::Both
+                                       : Mode::Auto;
         }
     }
     LocalFree(argv);

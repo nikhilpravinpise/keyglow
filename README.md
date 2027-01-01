@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Ambient lighting for a 4-zone laptop keyboard.</b><br>
-  The keys take the colour of your screen, or bounce to whatever is playing.
+  The keys take the colour of your screen, bounce to whatever is playing, or both at once.
 </p>
 
 <p align="center">
@@ -14,13 +14,14 @@
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-8A63D2?style=for-the-badge">
 </p>
 
-## ✨ Three ways to glow
+## ✨ Four ways to glow
 
 | Mode | What your keys do |
 |---|---|
 | 🖥️ **Screen** | Each zone takes the colour of its slice of the screen, boosted so it looks rich on LEDs. Black bars are ignored. |
-| 🎵 **Sound** | A kick drum slams the whole keyboard to full, then it drops to dark. Mids and highs flick the right side. |
+| 🎵 **Sound** | A kick drum slams the whole keyboard to full, then it falls back to a soft glow. Mids and highs flick the right side. |
 | 🪄 **Auto** | Follows the screen. After 4 seconds of black picture it switches to sound, and back when the picture returns. |
+| 🔥 **Both** | The screen picks the colours, the sound drives the brightness. A black part of the screen borrows the sound colours. |
 
 <p align="center">
   <img src="docs/app.png" alt="The KeyGlow window: on, with four lit zones, mode buttons and resting colour" width="420">
@@ -51,7 +52,7 @@
 > [`src/gate.hpp`](src/gate.hpp).
 
 > [!CAUTION]
-> Sound mode flashes the keyboard quickly between full brightness and dark. Do not use it if flashing light
+> Sound and Both modes flash the keyboard quickly between a dim glow and full brightness. Do not use it if flashing light
 > triggers seizures or discomfort for you or anyone who can see your keys.
 
 ## 🚀 Quick start
@@ -82,7 +83,7 @@ flowchart LR
     A[Screen<br/>Desktop Duplication] --> B[Shrink on the GPU<br/>96 px wide or less]
     B --> C[One colour per zone]
     D[Speakers<br/>WASAPI loopback] --> E[Bass, mid and treble<br/>hit detection]
-    C --> F{Picture black<br/>for 4 s?}
+    C --> F{Mode: screen,<br/>sound or both}
     E --> F
     F --> G[Gate: one request<br/>at a time]
     G --> H[(Keyboard<br/>HID LampArray)]

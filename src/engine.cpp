@@ -185,7 +185,8 @@ void Engine::work() {
                 if (pause(30)) break;
             } else if (mode != Mode::Sound) {
                 ScreenCapture::Frame frame;
-                const bool listening = mode == Mode::Auto && state_.usingSound;
+                // While listening too, do not sit waiting for the screen to change.
+                const bool listening = mode == Mode::Both || (mode == Mode::Auto && state_.usingSound);
                 switch (capture.next(frame, listening ? 0 : 50)) {
                     case ScreenCapture::Result::NewFrame:
                         protectedVideo = frame.protectedContent;
@@ -214,6 +215,10 @@ void Engine::work() {
                 const std::vector<Rgb> bands = audio.colours(n);
                 for (int i = 0; i < n; ++i) target[leftToRight[i]] = bands[i];
                 fresh = false;
+            } else if (mode == Mode::Both) {
+                const std::vector<Rgb> bands = audio.colours(n);
+                for (int i = 0; i < n; ++i) target[leftToRight[i]] = pulseColour(screen[leftToRight[i]], bands[i]);
+                fresh = false;  // a write here may be for the sound, so it says nothing about screen delay
             }
 
             if (!shown.empty() && !differs(target, shown, kSmallChange) &&
@@ -222,7 +227,7 @@ void Engine::work() {
                     std::lock_guard<std::mutex> guard(lock_);
                     state_.usingSound = useSound;
                 }
-                if (useSound && pause(30)) break;
+                if ((useSound || mode == Mode::Both) && pause(30)) break;
                 continue;
             }
 
@@ -269,10 +274,11 @@ void Engine::work() {
                 std::lock_guard<std::mutex> guard(lock_);
                 state_.zones = target;
                 state_.usingSound = useSound;
+                state_.usingBoth = mode == Mode::Both;
                 state_.delayMs = static_cast<int>(median(delays) + 0.5);
             }
             if (options_.everyFrame) {
-                std::string line = useSound ? "sound" : "screen";
+                std::string line = useSound ? "sound" : mode == Mode::Both ? "both" : "screen";
                 char part[64];
                 for (const Rgb& c : target) {
                     std::snprintf(part, sizeof(part), " #%02X%02X%02X", c.r, c.g, c.b);

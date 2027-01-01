@@ -1,5 +1,5 @@
-// Turns sound into zone colours, for video that Windows will not let anyone capture. The keys bounce:
-// dark between hits, full on a hit. The keyboard only takes about seven colours a second, so all of
+// Turns sound into zone colours, for music and for video that Windows will not let anyone capture. The
+// keys bounce: a soft glow between hits, full on a hit. The keyboard only takes about seven colours a second, so all of
 // the movement has to come from contrast.
 #pragma once
 #include <vector>

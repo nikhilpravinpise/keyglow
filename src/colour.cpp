@@ -111,3 +111,11 @@ std::vector<Rgb> zoneColours(const Image& image, const std::vector<float>& lampX
     }
     return out;
 }
+
+Rgb pulseColour(Rgb screen, Rgb sound) {
+    const int top = std::max({screen.r, screen.g, screen.b});
+    if (top < 24) return sound;
+    const int bright = std::max({sound.r, sound.g, sound.b});
+    const auto scale = [&](int c) { return static_cast<uint8_t>((c * bright + top / 2) / top); };
+    return Rgb{scale(screen.r), scale(screen.g), scale(screen.b)};
+}

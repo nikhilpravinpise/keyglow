@@ -9,6 +9,7 @@ constexpr float kQuietest = 0.0005f, kSilence = 0.0001f;  // about -66 and -80 d
 constexpr float kLeastSwing = 0.25f;                       // of the ceiling; smaller changes stay dim
 constexpr float kFallPerSecond = 5.0f;                     // a hit is gone two keyboard updates later
 constexpr float kGlow = 0.45f;                             // for sound with no beat, before the curve
+constexpr float kDimmest = 0.12f;                          // of full brightness: the keys never go out
 
 Rgb fromHue(float hue, float value) {
     const float h = (hue - std::floor(hue)) * 6;
@@ -78,7 +79,7 @@ std::vector<Rgb> SoundColours::take(int zones, float seconds) {
         const float level = level_[a] * (1 - (at - a)) + level_[a + 1] * (at - a);
         // Squared, because a half lit key looks far more than half bright.
         const float value = level > 0.96f ? 1 : level * level;
-        out.push_back(fromHue(hue_ + z * 0.12f, value < 0.02f ? 0 : value));
+        out.push_back(fromHue(hue_ + z * 0.12f, kDimmest + (1 - kDimmest) * value));
     }
     return out;
 }

@@ -158,6 +158,9 @@ static std::vector<Rgb> hear(SoundColours& sound, const std::vector<float>& samp
 
 static int brightness(Rgb c) { return std::max({c.r, c.g, c.b}); }
 
+// Between hits the keys keep a soft glow, about an eighth of full, and never go out.
+static bool glowing(int level) { return level >= 25 && level <= 45; }
+
 // Film music: a kick drum every half second over a sustained pad, with hi-hats every eighth of a second.
 static std::vector<float> music(int samples, float volume) {
     std::vector<float> out(samples);
@@ -190,7 +193,7 @@ static void checkBounce(float volume, int milliseconds, const char* what) {
         if (brightness(zones[0]) <= 60) down = true;
     }
     bool full = true;
-    for (int z = 0; z < 4; ++z) full = full && high[z] >= 250 && low[z] <= 15;  // 15 of 255 is all but off
+    for (int z = 0; z < 4; ++z) full = full && high[z] >= 250 && glowing(low[z]);
     if (!full || jumps < 11)
         std::printf("  %s: high %d %d %d %d, low %d %d %d %d, %d jumps\n", what, high[0], high[1], high[2], high[3],
                     low[0], low[1], low[2], low[3], jumps);
@@ -201,14 +204,14 @@ static void checkBounce(float volume, int milliseconds, const char* what) {
 static void testSound() {
     SoundColours sound(kRate);
     std::vector<float> samples(4800, 0.0f);
-    for (const Rgb& c : hear(sound, samples)) CHECK(about(c, 0, 0, 0, 0), "sound: silence is dark");
+    for (const Rgb& c : hear(sound, samples)) CHECK(glowing(brightness(c)), "sound: silence keeps a soft glow");
     for (int i = 0; i < 4800; ++i) samples[i] = 0.5f * tone(i, 80);
     for (const Rgb& c : hear(sound, samples)) CHECK(brightness(c) >= 250, "sound: a bass hit lights every zone fully");
 
     SoundColours treble(kRate);
     for (int i = 0; i < 4800; ++i) samples[i] = 0.3f * tone(i, 6000);
     const auto high = hear(treble, samples);
-    CHECK(brightness(high[3]) >= 250 && brightness(high[0]) <= 5, "sound: a treble hit lights the right, not the left");
+    CHECK(brightness(high[3]) >= 250 && glowing(brightness(high[0])), "sound: a treble hit lights the right, not the left");
 
     checkBounce(1.0f, 140, "sound: music swings every zone between full and dark on each beat");
     checkBounce(0.01f, 140, "sound: so does very quiet music");
@@ -221,15 +224,24 @@ static void testSound() {
         const int level = brightness(hear(steady, samples)[1]);
         if (n >= 70) least = std::min(least, level), most = std::max(most, level);
     }
-    CHECK(least >= 20 && most <= 100 && most - least <= 8, "sound: a steady tone settles to an even dim glow");
+    CHECK(least >= 40 && most <= 120 && most - least <= 8, "sound: a steady tone settles to an even, slightly brighter glow");
 
     std::fill(samples.begin(), samples.end(), 0.0f);
     hear(steady, samples), hear(steady, samples), hear(steady, samples);
-    for (const Rgb& c : steady.take(4, 0.1f)) CHECK(c == Rgb{}, "sound: the keys go dark when the sound stops");
+    for (const Rgb& c : steady.take(4, 0.1f)) CHECK(glowing(brightness(c)), "sound: back to the soft glow when the sound stops");
 
     SoundColours hushed(kRate);  // a film played very quietly, or turned down by Windows
     for (int i = 0; i < 4800; ++i) samples[i] = 0.001f * tone(i, 80);
-    CHECK(hear(hushed, samples)[0] != Rgb{}, "sound: very quiet sound still lights the keys");
+    CHECK(brightness(hear(hushed, samples)[0]) >= 250, "sound: very quiet sound still hits full");
+}
+
+// Both mode: the screen picks the colour, the sound picks the brightness.
+static void testPulse() {
+    CHECK((about(pulseColour(Rgb{255, 0, 0}, Rgb{0, 255, 0}), 255, 0, 0, 0)), "both: a hit shows the screen colour at full");
+    CHECK((about(pulseColour(Rgb{200, 100, 0}, Rgb{0, 0, 31}), 31, 16, 0, 1)), "both: between hits it glows in the screen colour");
+    CHECK((about(pulseColour(Rgb{60, 0, 0}, Rgb{0, 255, 0}), 255, 0, 0, 0)), "both: a dim scene still hits full");
+    CHECK((pulseColour({0, 0, 0}, {0, 0, 31}) == Rgb{0, 0, 31}), "both: a black scene keeps the sound's colour and glow");
+    CHECK((pulseColour({10, 4, 2}, {0, 255, 0}) == Rgb{0, 255, 0}), "both: so does a nearly black one");
 }
 
 static void testContention() {
@@ -283,6 +295,7 @@ int main(int argc, char** argv) {
     testReport();
     testColour();
     testSound();
+    testPulse();
     testContention();
     testHidden();
     testSafety();

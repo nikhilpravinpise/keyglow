@@ -11,7 +11,9 @@
 
 #include "rgb.hpp"
 
-enum class Mode { Auto = 0, Screen = 1, Sound = 2 };
+// Both: the screen picks the colours and the sound drives the brightness.
+enum class Mode { Auto = 0, Screen = 1, Sound = 2, Both = 3 };
+constexpr int kModeCount = 4;
 
 struct EngineOptions {
     bool preview = false;      // never touch the keyboard
@@ -21,7 +23,7 @@ struct EngineOptions {
 };
 
 struct Snapshot {
-    bool running = false, usingSound = false;
+    bool running = false, usingSound = false, usingBoth = false;
     std::vector<Rgb> zones;    // in lamp order
     std::vector<float> lampX;
     std::wstring problem;      // why it stopped, or empty

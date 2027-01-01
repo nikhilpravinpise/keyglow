@@ -127,16 +127,39 @@ $on = @($auto | Where-Object { $_ -match 'started' }).Count
 $off = @($auto | Where-Object { $_ -match 'finished' }).Count
 "hotkey: turned on $on time(s), off $off time(s)  $(if ($on -eq 1 -and $off -eq 1) { 'ok' } else { $failed++; 'WRONG' })"
 "black screen with sound: $lit lit sound updates  $(if ($lit -ge 10) { 'ok' } else { $failed++; 'WRONG' })"
-# The keys bounce: every zone reaches full on the beat and all but off between beats.
+# The keys bounce: every zone reaches full on the beat and falls to a soft glow between beats.
 $shades = @($auto | Where-Object { $_ -match ' sound (#\w{6}) (#\w{6}) (#\w{6}) (#\w{6}) ' } | ForEach-Object {
     $null = $_ -match ' sound (#\w{6}) (#\w{6}) (#\w{6}) (#\w{6}) '
     , @(1..4 | ForEach-Object { $hex = $matches[$_]; (1, 3, 5 | ForEach-Object { [Convert]::ToInt32($hex.Substring($_, 2), 16) } | Measure-Object -Maximum).Maximum })
 })
 foreach ($z in 0..3) {
     $range = $shades | ForEach-Object { $_[$z] } | Measure-Object -Minimum -Maximum
-    $ok = $range.Maximum -ge 250 -and $range.Minimum -le 15
+    $ok = $range.Maximum -ge 250 -and $range.Minimum -ge 25 -and $range.Minimum -le 45
     if (-not $ok) { $failed++ }
     "zone $($z + 1) brightness while the tone pulses: $($range.Minimum) to $($range.Maximum) of 255  $(if ($ok) { 'ok' } else { 'WRONG' })"
+}
+
+# Third run, Both mode: the screen picks the colour, the tone drives the brightness.
+$log3 = Join-Path $Out 'both.log'
+if (Test-Path $log3) { Remove-Item -LiteralPath $log3 }
+if (-not $SoundOnly) {
+    $form = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; StartPosition = 'Manual'; Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; TopMost = $true; ShowInTaskbar = $false; BackColor = [Drawing.Color]::Red }
+    $form.Show(); $form.Refresh()
+    $app = Start-Process $Exe -ArgumentList '--preview', '--on', '--mode', 'both', '--log', "`"$log3`"" -PassThru
+    Start-Sleep -Milliseconds 900
+    $player.Play()
+    for ($i = 0; $i -lt 50; $i++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
+    $player.Stop()
+    & $Exe --quit
+    if (-not $app.WaitForExit(5000)) { throw 'the app did not quit' }
+    $form.Close()
+    $both = @(Get-Content $log3 | Where-Object { $_ -match ' both #' } | Select-Object -Skip 3)
+    $reds = @($both | ForEach-Object { [regex]::Matches($_, '#(\w{6})') | ForEach-Object { $_.Groups[1].Value } })
+    $off = @($reds | Where-Object { $_.Substring(2) -ne '0000' }).Count
+    $range = $reds | ForEach-Object { [Convert]::ToInt32($_.Substring(0, 2), 16) } | Measure-Object -Minimum -Maximum
+    $ok = $both.Count -ge 10 -and $off -eq 0 -and $range.Maximum -ge 250 -and $range.Minimum -ge 25 -and $range.Minimum -le 45
+    if (-not $ok) { $failed++ }
+    "both mode on a red screen: $($both.Count) updates, $off not pure red, brightness $($range.Minimum) to $($range.Maximum)  $(if ($ok) { 'ok' } else { 'WRONG' })"
 }
 "screenshots in $Out"
 exit $failed
