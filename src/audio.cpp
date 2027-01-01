@@ -1,6 +1,7 @@
 #include "audio.hpp"
 
 #include <mmreg.h>
+#include <algorithm>
 
 using Microsoft::WRL::ComPtr;
 
@@ -80,5 +81,10 @@ std::vector<Rgb> AudioLoopback::colours(int zones) {
         capture_->ReleaseBuffer(frames);
     }
     if (FAILED(hr)) reset();
-    return sound_.take(zones);
+    LARGE_INTEGER time, frequency;
+    QueryPerformanceCounter(&time);
+    QueryPerformanceFrequency(&frequency);
+    const float seconds = taken_ ? std::min(1.0f, static_cast<float>(time.QuadPart - taken_) / frequency.QuadPart) : 0.1f;
+    taken_ = time.QuadPart;
+    return sound_.take(zones, seconds);
 }

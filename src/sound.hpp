@@ -1,4 +1,6 @@
-// Turns sound into zone colours, for video that Windows will not let anyone capture.
+// Turns sound into zone colours, for video that Windows will not let anyone capture. The keys bounce:
+// dark between hits, full on a hit. The keyboard only takes about seven colours a second, so all of
+// the movement has to come from contrast.
 #pragma once
 #include <vector>
 
@@ -11,13 +13,17 @@ public:
     // Mono samples in -1..1, everything heard since the previous call.
     void feed(const float* samples, int count);
     // Colours for `zones` zones ordered left to right: bass on the left, treble on the right.
-    std::vector<Rgb> take(int zones);
+    // `seconds` is the time since the previous call.
+    std::vector<Rgb> take(int zones, float seconds);
 
 private:
     int rate_;
-    float low_ = 0, mid_ = 0;  // one-pole filter states
+    float low_[2] = {0, 0}, mid_[2] = {0, 0};  // filter states
     double energy_[3] = {0, 0, 0};
-    int heard_ = 0;
-    float level_[3] = {0, 0, 0}, peak_[3] = {0, 0, 0}, loudest_ = 0;
+    int blockFill_ = 0;
+    float hit_[3] = {0, 0, 0};  // loudest 20 ms of each band since the previous call
+    float floor_[3] = {0, 0, 0}, ceiling_[3] = {0, 0, 0}, loudest_ = 0;
+    float level_[3] = {0, 0, 0};
+    float movement_ = 0;  // how much the sound has been jumping lately
     float hue_ = 0;
 };

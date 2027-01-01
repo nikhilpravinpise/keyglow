@@ -36,7 +36,7 @@ function Save-AppWindow($path) {
 
 $failed = 0
 if (-not $SoundOnly) {
-$app = Start-Process $Exe -ArgumentList '--preview', '--mode', 'screen', '--log', "`"$log`"" -PassThru
+$app = Start-Process $Exe -ArgumentList '--preview', '--capturable', '--mode', 'screen', '--log', "`"$log`"" -PassThru
 Start-Sleep -Milliseconds 900
 Save-AppWindow (Join-Path $Out 'off.png')
 Stop-Process -Id $app.Id
@@ -106,7 +106,7 @@ for ($i = 0; $i -lt $count; $i++) {
 }
 $w.Close()
 
-$app = Start-Process $Exe -ArgumentList '--preview', '--blank', '--mode', 'auto', '--log', "`"$log2`"" -PassThru
+$app = Start-Process $Exe -ArgumentList '--preview', '--capturable', '--blank', '--mode', 'auto', '--log', "`"$log2`"" -PassThru
 Start-Sleep -Milliseconds 900
 Add-Type 'using System.Runtime.InteropServices; public static class Keys { [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, int e); }'
 function Send-Hotkey { foreach ($k in 0x11, 0x12, 0x4C) { [Keys]::keybd_event($k, 0, 0, 0) }; foreach ($k in 0x4C, 0x12, 0x11) { [Keys]::keybd_event($k, 0, 2, 0) } }
@@ -127,5 +127,16 @@ $on = @($auto | Where-Object { $_ -match 'started' }).Count
 $off = @($auto | Where-Object { $_ -match 'finished' }).Count
 "hotkey: turned on $on time(s), off $off time(s)  $(if ($on -eq 1 -and $off -eq 1) { 'ok' } else { $failed++; 'WRONG' })"
 "black screen with sound: $lit lit sound updates  $(if ($lit -ge 10) { 'ok' } else { $failed++; 'WRONG' })"
+# The keys bounce: every zone reaches full on the beat and all but off between beats.
+$shades = @($auto | Where-Object { $_ -match ' sound (#\w{6}) (#\w{6}) (#\w{6}) (#\w{6}) ' } | ForEach-Object {
+    $null = $_ -match ' sound (#\w{6}) (#\w{6}) (#\w{6}) (#\w{6}) '
+    , @(1..4 | ForEach-Object { $hex = $matches[$_]; (1, 3, 5 | ForEach-Object { [Convert]::ToInt32($hex.Substring($_, 2), 16) } | Measure-Object -Maximum).Maximum })
+})
+foreach ($z in 0..3) {
+    $range = $shades | ForEach-Object { $_[$z] } | Measure-Object -Minimum -Maximum
+    $ok = $range.Maximum -ge 250 -and $range.Minimum -le 15
+    if (-not $ok) { $failed++ }
+    "zone $($z + 1) brightness while the tone pulses: $($range.Minimum) to $($range.Maximum) of 255  $(if ($ok) { 'ok' } else { 'WRONG' })"
+}
 "screenshots in $Out"
 exit $failed

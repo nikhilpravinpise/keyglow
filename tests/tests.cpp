@@ -1,4 +1,5 @@
 // No keyboard is touched by these tests.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -146,21 +147,89 @@ static void testColour() {
 }
 
 // ------------------------------------------------------------------ sound and contention
-static void testSound() {
-    SoundColours sound(48000);
-    std::vector<float> quiet(4800, 0.0f), tone(4800);
-    sound.feed(quiet.data(), (int)quiet.size());
-    for (const Rgb& c : sound.take(4)) CHECK(about(c, 0, 0, 0, 0), "sound: silence is dark");
-    for (int i = 0; i < 4800; ++i) tone[i] = 0.5f * std::sin(6.2831853f * 80 * i / 48000);
-    sound.feed(tone.data(), (int)tone.size());
-    const auto zones = sound.take(4);
-    const int left = zones[0].r + zones[0].g + zones[0].b, right = zones[3].r + zones[3].g + zones[3].b;
-    CHECK(left >= 200 && left > right, "sound: bass lights the left side most");
+constexpr int kRate = 48000;
 
-    SoundColours hushed(48000);  // a film played very quietly, or turned down by Windows
-    for (int i = 0; i < 4800; ++i) tone[i] = 0.001f * std::sin(6.2831853f * 80 * i / 48000);
-    hushed.feed(tone.data(), (int)tone.size());
-    CHECK(hushed.take(4)[0] != Rgb{}, "sound: very quiet sound still lights the keys");
+static float tone(int i, float hz) { return std::sin(6.2831853f * hz * i / kRate); }
+
+static std::vector<Rgb> hear(SoundColours& sound, const std::vector<float>& samples) {
+    sound.feed(samples.data(), (int)samples.size());
+    return sound.take(4, (float)samples.size() / kRate);
+}
+
+static int brightness(Rgb c) { return std::max({c.r, c.g, c.b}); }
+
+// Film music: a kick drum every half second over a sustained pad, with hi-hats every eighth of a second.
+static std::vector<float> music(int samples, float volume) {
+    std::vector<float> out(samples);
+    unsigned noise = 1;
+    for (int i = 0; i < samples; ++i) {
+        const float kick = 0.6f * tone(i, 70) * std::exp(-(i % (kRate / 2)) / (0.06f * kRate));
+        const float pad = 0.08f * tone(i, 80) + 0.1f * tone(i, 300);
+        noise = noise * 1103515245u + 12345u;
+        const float hat = i % (kRate / 8) < kRate / 50 ? 0.15f * ((int)(noise >> 16 & 0x7fff) - 16384) / 16384 : 0;
+        out[i] = volume * (kick + pad + hat);
+    }
+    return out;
+}
+
+// Plays eight seconds to the keys in pieces the size the engine takes them, and checks the last six.
+static void checkBounce(float volume, int milliseconds, const char* what) {
+    const std::vector<float> samples = music(8 * kRate, volume);
+    SoundColours sound(kRate);
+    const int piece = kRate * milliseconds / 1000;
+    int high[4] = {0, 0, 0, 0}, low[4] = {255, 255, 255, 255}, jumps = 0;
+    bool down = true;
+    for (int at = 0; at + piece <= (int)samples.size(); at += piece) {
+        const auto zones = hear(sound, std::vector<float>(samples.begin() + at, samples.begin() + at + piece));
+        if (at < 2 * kRate) continue;
+        for (int z = 0; z < 4; ++z) {
+            high[z] = std::max(high[z], brightness(zones[z]));
+            low[z] = std::min(low[z], brightness(zones[z]));
+        }
+        if (down && brightness(zones[0]) >= 200) ++jumps, down = false;
+        if (brightness(zones[0]) <= 60) down = true;
+    }
+    bool full = true;
+    for (int z = 0; z < 4; ++z) full = full && high[z] >= 250 && low[z] <= 15;  // 15 of 255 is all but off
+    if (!full || jumps < 11)
+        std::printf("  %s: high %d %d %d %d, low %d %d %d %d, %d jumps\n", what, high[0], high[1], high[2], high[3],
+                    low[0], low[1], low[2], low[3], jumps);
+    CHECK(full, what);
+    CHECK(jumps >= 11, what);  // twelve beats in those six seconds
+}
+
+static void testSound() {
+    SoundColours sound(kRate);
+    std::vector<float> samples(4800, 0.0f);
+    for (const Rgb& c : hear(sound, samples)) CHECK(about(c, 0, 0, 0, 0), "sound: silence is dark");
+    for (int i = 0; i < 4800; ++i) samples[i] = 0.5f * tone(i, 80);
+    for (const Rgb& c : hear(sound, samples)) CHECK(brightness(c) >= 250, "sound: a bass hit lights every zone fully");
+
+    SoundColours treble(kRate);
+    for (int i = 0; i < 4800; ++i) samples[i] = 0.3f * tone(i, 6000);
+    const auto high = hear(treble, samples);
+    CHECK(brightness(high[3]) >= 250 && brightness(high[0]) <= 5, "sound: a treble hit lights the right, not the left");
+
+    checkBounce(1.0f, 140, "sound: music swings every zone between full and dark on each beat");
+    checkBounce(0.01f, 140, "sound: so does very quiet music");
+    checkBounce(1.0f, 30, "sound: and music taken in short pieces");
+
+    SoundColours steady(kRate);
+    int least = 255, most = 0;
+    for (int n = 0; n < 90; ++n) {  // nine seconds
+        for (int i = 0; i < 4800; ++i) samples[i] = 0.2f * tone(n * 4800 + i, 220);
+        const int level = brightness(hear(steady, samples)[1]);
+        if (n >= 70) least = std::min(least, level), most = std::max(most, level);
+    }
+    CHECK(least >= 20 && most <= 100 && most - least <= 8, "sound: a steady tone settles to an even dim glow");
+
+    std::fill(samples.begin(), samples.end(), 0.0f);
+    hear(steady, samples), hear(steady, samples), hear(steady, samples);
+    for (const Rgb& c : steady.take(4, 0.1f)) CHECK(c == Rgb{}, "sound: the keys go dark when the sound stops");
+
+    SoundColours hushed(kRate);  // a film played very quietly, or turned down by Windows
+    for (int i = 0; i < 4800; ++i) samples[i] = 0.001f * tone(i, 80);
+    CHECK(hear(hushed, samples)[0] != Rgb{}, "sound: very quiet sound still lights the keys");
 }
 
 static void testContention() {

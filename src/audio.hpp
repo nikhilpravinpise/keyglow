@@ -25,6 +25,7 @@ private:
     Microsoft::WRL::ComPtr<IAudioCaptureClient> capture_;
     std::wstring deviceId_;
     ULONGLONG checked_ = 0;
+    LONGLONG taken_ = 0;  // when colours were last taken, in performance counter ticks
     int channels_ = 2;
     bool floating_ = true;
     SoundColours sound_;
