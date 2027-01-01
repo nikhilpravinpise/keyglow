@@ -24,7 +24,7 @@
 | 🔥 **Both** | The screen picks the colours, the sound drives the brightness. A black part of the screen borrows the sound colours. |
 
 <p align="center">
-  <img src="docs/app.png" alt="The KeyGlow window: on, with four lit zones, mode buttons and resting colour" width="420">
+  <img src="docs/app.png" alt="The KeyGlow window: on, with four lit zones, four mode buttons and the resting colour" width="420">
 </p>
 
 ## 🎛️ Controls
