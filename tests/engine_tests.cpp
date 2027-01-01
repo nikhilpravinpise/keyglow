@@ -145,12 +145,22 @@ void testRunsAndHandsBack() {
     CHECK(engine.state() == State::Off && engine.waitStopped(0), "engine: begins off");
     engine.start();
     CHECK(until([&] { return w.showCount() >= 3; }), "engine: writes the screen's colours");
-    CHECK(engine.state() == State::On, "engine: says it is on");
+    CHECK(engine.state() == State::On && engine.snapshot().wrote, "engine: says it is on and the keys have colours");
     engine.requestStop();
     CHECK(engine.waitStopped(3000) && engine.state() == State::Off, "engine: stops when asked");
     CHECK(allResting(w.lastShow()), "engine: leaves the keys in the resting colour");
     CHECK(w.takes == 1 && w.releases == 1 && w.closes >= 1 && w.live == 0, "engine: hands the keyboard back once");
     CHECK(engine.snapshot().problem.empty(), "engine: a requested stop is not a problem");
+    engine.start();
+    until([&] { return engine.snapshot().wrote; });
+    engine.requestStop(true);  // asleep, or the display is off
+    engine.waitStopped(3000);
+    CHECK(w.lastShow() == std::vector<Rgb>(4), "engine: with nobody to see them the keys are left dark");
+    engine.start();
+    until([&] { return engine.snapshot().wrote; });
+    engine.requestStop();
+    engine.waitStopped(3000);
+    CHECK(allResting(w.lastShow()), "engine: and the next stop is in the resting colour again");
 }
 
 void testStopWhileOpening() {
@@ -165,6 +175,7 @@ void testStopWhileOpening() {
     CHECK(GetTickCount64() - before < 100, "engine: asking for a stop does not wait");
     CHECK(engine.waitStopped(1000), "engine: a slow open is abandoned");
     CHECK(w.takes == 0 && w.shows.empty() && w.releases == 0, "engine: nothing was changed on the keyboard");
+    CHECK(!engine.snapshot().wrote, "engine: no colours reached the keys");
     CHECK(engine.snapshot().problem.empty(), "engine: and that is not a problem");
 }
 

@@ -409,7 +409,7 @@ void markActive() {
 // Deals with a run of the engine that ended by itself. Call before changing what is wanted.
 void collect() {
     const Snapshot s = app.engine->snapshot();
-    if (s.state == State::On) app.life.ran();
+    if (s.state == State::On && s.wrote) app.life.ran();
     if (s.state != State::Off || s.run == app.handledRun) return;
     app.handledRun = s.run;
     if (s.problem.empty()) return;
@@ -424,7 +424,7 @@ void collect() {
 // Makes the engine match what the lifecycle says.
 void apply() {
     if (!app.quitting && app.life.shouldRun()) app.engine->start();
-    else app.engine->requestStop();
+    else app.engine->requestStop(app.life.wanted() && !app.quitting);  // held back by Windows: go dark
     markActive();
     updateTray();
     refresh();
@@ -468,12 +468,23 @@ void toggle() {
     turn(on);
 }
 
+// A radio button that receives the focus presses itself, so the focus only ever goes to the chosen one.
+HWND focusFor(HWND control) {
+    for (HWND mode : app.modes)
+        if (control == mode) return app.modes[static_cast<int>(app.mode)];
+    for (HWND rest : app.rests)
+        if (control == rest) return app.rests[app.rest];
+    return control;
+}
+
 void setMode(Mode mode) {
     app.mode = mode;
     app.engine->setMode(mode);
     app.settings.set(L"mode", static_cast<int>(mode));
     updateTray();
     redrawAll();
+    const HWND focused = GetFocus();
+    if (focused && focusFor(focused) != focused) SetFocus(focusFor(focused));  // a number key moved the choice
 }
 
 void setRest(int rest) {
@@ -689,9 +700,9 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
                 if (IsChild(window, GetFocus())) app.focus = GetFocus();
                 else app.focus = nullptr;
             } else if (!HIWORD(wp)) {
-                SetFocus(app.focus ? app.focus : window);
                 app.unsafeChecked = 0;  // Dynamic Lighting may have been changed while we were away
-                refresh();
+                refresh();              // first, so that the chosen buttons are checked
+                SetFocus(app.focus ? focusFor(app.focus) : window);
             }
             return 0;
         case WM_SETTINGCHANGE:
@@ -724,6 +735,8 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_ENDSESSION:
             if (wp) {
+                app.life.want(false);  // nothing may start it again while Windows finishes
+                KillTimer(window, kSettleTimer);
                 app.engine->requestStop();
                 app.engine->waitStopped(4000);
                 markActive();
@@ -870,8 +883,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (!modeGiven && savedMode >= 0) app.mode = static_cast<Mode>(savedMode);
     app.rest = app.settings.get(L"rest", 0, kRests);
     app.uncleanExit = app.settings.get(L"active", 0, 2) == 1;
-    // Someone with saved settings has used KeyGlow before.
-    app.warned = app.preview || savedMode >= 0 || app.settings.get(L"warned", 0, 2) == 1;
+    // Settings saved by a version without the warning mean KeyGlow has been used before. From now on that
+    // is written down at the first start, so that changing a setting does not count as having been warned.
+    const int warned = app.settings.get(L"warned", -1, 2);
+    app.warned = app.preview || warned == 1 || (warned < 0 && savedMode >= 0);
+    if (!app.preview && warned < 0) app.settings.set(L"warned", app.warned);
     if (app.uncleanExit) app.settings.set(L"active", 0);
     if (options.logPath.empty()) {
         options.logPath = folder + base + L".log";

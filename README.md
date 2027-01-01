@@ -34,14 +34,14 @@ libraries.
 | Close the window | Quits, after handing the keyboard back. |
 | **When off, leave keys** | Orange, white or dark, applied each time KeyGlow turns off. |
 
-While it is on, KeyGlow turns the lights off by itself when the computer sleeps, the display turns off or
-another user takes the screen, and turns them back on afterwards. When the screen cannot be read, as on the
+While it is on, KeyGlow stops by itself and leaves the keys dark when the computer sleeps, the display turns
+off or another user takes the screen, and carries on afterwards. When the screen cannot be read, as on the
 lock screen or an admin prompt, the keys show the resting colour. If something goes wrong it stops, says why in
 the window and in a notification, and stays off until you turn it on again.
 
 Settings are kept in `keyglow.ini` and a short event log in `keyglow.log`, next to the exe, or in
 `%LOCALAPPDATA%\KeyGlow` if that folder cannot be written. To use another shortcut, add a line such as
-`hotkey=Ctrl+Shift+F9` (or `hotkey=none`) to `keyglow.ini` and reopen KeyGlow. On keyboard layouts where
+`hotkey=Ctrl+Shift+F9` (or `hotkey=none`) under `[keyglow]` in `keyglow.ini` and reopen KeyGlow. On keyboard layouts where
 `AltGr` + `L` types a letter of its own, such as Polish, the shortcut is `Ctrl` + `Alt` + `F10` instead.
 
 ## Before you run it
@@ -83,7 +83,7 @@ cd keyglow
 ./bin/KeyGlow.exe
 ```
 
-The unit tests use pretend hardware and run on every push. Two more scripts run the real app end to end with
+The unit tests use pretend hardware and run on every push to `main` and every pull request. Two more scripts run the real app end to end with
 `--preview`, which never touches the keyboard and can run beside your own copy:
 
 - `tests/e2e_lifecycle.ps1` sends it what Windows would on sleep, user switching and quitting. It is silent.

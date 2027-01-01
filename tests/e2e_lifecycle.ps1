@@ -8,6 +8,7 @@ using System; using System.Runtime.InteropServices;
 public static class Msg {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint message, IntPtr wp, IntPtr lp);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr after, string c, string t);
 }
 '@
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -67,6 +68,28 @@ Send $session 2; Start-Sleep -Milliseconds 800
 Check ((Count ' finished') -eq 1) 'switching to another Windows user turns the lights off'
 Send $session 1; Start-Sleep -Milliseconds 1500
 Check ((Count ' started') -eq 2) 'and coming back turns them on again'
+[void](Stop-Preview)
+
+Start-Preview 'shutdown'
+Send 0x16 1; Start-Sleep -Milliseconds 2500   # WM_ENDSESSION: Windows is shutting down
+Check ((Count ' started') -eq 1 -and (Count ' finished') -eq 1) "shutting down turns it off for good ($(Count ' started') starts)"
+[void](Stop-Preview)
+
+# Coming back to the window must not press anything: Tab to the chosen mode, choose another with a
+# number key, leave the window and return.
+$ini = Join-Path (Split-Path $Exe) 'keyglow-preview.ini'
+Start-Preview 'return'
+Send $keyDown 9; Start-Sleep -Milliseconds 400
+$button = [Msg]::FindWindowEx($script:window, [IntPtr]::Zero, 'Button', [NullString]::Value)
+[void][Msg]::PostMessage($button, $keyDown, [IntPtr]9, [IntPtr]::Zero); Start-Sleep -Milliseconds 400
+Send $keyDown 0x33; Start-Sleep -Milliseconds 400   # the 3 key: Sound
+# As Alt+Tab would: the window is told it is inactive, the focus leaves the button, and it is told it is back.
+$screen = [Msg]::FindWindowEx($script:window, [IntPtr]::Zero, 'Button', 'Screen')
+Send 6 0; Start-Sleep -Milliseconds 400
+[void][Msg]::PostMessage($screen, $keyDown, [IntPtr]9, [IntPtr]::Zero); Start-Sleep -Milliseconds 400
+Send 6 1; Start-Sleep -Milliseconds 800
+$mode = (Select-String -LiteralPath $ini -Pattern '^mode=(\d)').Matches[0].Groups[1].Value
+Check ($mode -eq '2') "returning to the window keeps the chosen mode (saved mode $mode, Sound is 2)"
 [void](Stop-Preview)
 
 Start-Preview 'quit'

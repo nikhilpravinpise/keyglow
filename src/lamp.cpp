@@ -44,7 +44,8 @@ void encodeMultiUpdate(std::vector<uint8_t>& report, uint8_t reportId, const std
         channels[1] = scale(colours[id].g, lamps[id].greenLevels);
         channels[2] = scale(colours[id].b, lamps[id].blueLevels);
         // Full intensity, as the lamp defines it. (HP's driver scales the colours by it.)
-        channels[3] = lamps[id].intensityLevels;
+        // One level would mean "on"; HP's driver would read it as 1/255, so send full instead.
+        channels[3] = lamps[id].intensityLevels > 1 ? lamps[id].intensityLevels : 255;
     }
 }
 

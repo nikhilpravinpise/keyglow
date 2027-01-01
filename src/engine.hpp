@@ -41,6 +41,7 @@ struct Snapshot {
     State state = State::Off;
     bool usingSound = false, usingBoth = false;
     bool noSound = false, noScreen = false;  // there is nothing to listen to, or the screen cannot be read
+    bool wrote = false;                      // colours have reached the keys in this run
     std::vector<Rgb> zones;                  // in the order of zoneX
     std::vector<float> zoneX;                // horizontal centre of each zone, 0..1
     std::wstring problem;                    // why it stopped by itself, or empty
@@ -57,7 +58,8 @@ public:
     ~Engine();
 
     void start();                // does nothing unless the engine is off
-    void requestStop();          // returns at once
+    // Returns at once. The keys are left in the resting colour, or dark if nobody is there to see them.
+    void requestStop(bool leaveDark = false);
     bool waitStopped(DWORD ms);  // true once it is off
     State state() const { return state_; }
     void setMode(Mode mode) { mode_ = static_cast<int>(mode); }
@@ -87,6 +89,7 @@ private:
     std::thread thread_;
     std::atomic<State> state_{State::Off};
     std::atomic<int> mode_{0};
+    std::atomic<bool> leaveDark_{false};
     std::mutex lock_, logLock_;
     Snapshot snapshot_;
     Rgb off_{212, 120, 0};

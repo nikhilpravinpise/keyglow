@@ -92,10 +92,12 @@ void Engine::start() {
         snapshot_.run = run;
     }
     state_ = State::Starting;
+    leaveDark_ = false;
     thread_ = std::thread([this] { work(); });
 }
 
-void Engine::requestStop() {
+void Engine::requestStop(bool leaveDark) {
+    leaveDark_ = leaveDark;
     State expected = State::Starting;
     if (!state_.compare_exchange_strong(expected, State::Stopping)) {
         expected = State::On;
@@ -146,7 +148,7 @@ void Engine::handBack(Keyboard& keyboard, const Hold& hold) {
         Rgb off;
         {
             std::lock_guard<std::mutex> guard(lock_);
-            off = off_;
+            off = leaveDark_ ? Rgb{} : off_;
             snapshot_.zones.assign(snapshot_.zones.size(), off);
         }
         if (hold.contended || !parts_.unsafe().empty()) {
@@ -345,7 +347,7 @@ void Engine::drive(Keyboard& keyboard, Hold& hold) {
                 hold.contended = true;
                 break;
             }
-            if (pause(1500)) break;
+            Sleep(1500);  // even if asked to stop: never follow a slow write closely with another
         }
         // The first write includes a one second wait inside HP's driver, so it is not typical.
         if (!firstWrite) {
@@ -362,6 +364,7 @@ void Engine::drive(Keyboard& keyboard, Hold& hold) {
 
         {
             std::lock_guard<std::mutex> guard(lock_);
+            snapshot_.wrote = true;
             snapshot_.zones = target;
             snapshot_.delayMs = static_cast<int>(median(delays) + 0.5);
         }
