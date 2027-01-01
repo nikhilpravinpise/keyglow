@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 270" width="1180" height="270" role="img" aria-label="Screen and speakers each become one colour per zone, the mode picks or mixes them, and a gate sends one request at a time to the keyboard">
+<style>.t{font:600 17px "Segoe UI",system-ui,sans-serif;fill:#f5f6fa;text-anchor:middle}.s{font:400 13.5px "Segoe UI",system-ui,sans-serif;fill:#a6a9b8;text-anchor:middle}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6d7290"/></marker></defs>
+<rect width="1180" height="270" rx="20" fill="#0d0e14"/>
+<rect x="28" y="40" width="184" height="72" rx="14" fill="#1b1d28" stroke="#ff2d55" stroke-width="2"/>
+<text class="t" x="120" y="72">Screen</text>
+<text class="s" x="120" y="94">Desktop Duplication</text>
+<rect x="260" y="40" width="184" height="72" rx="14" fill="#1b1d28" stroke="#ff2d55" stroke-width="2"/>
+<text class="t" x="352" y="72">Shrink on GPU</text>
+<text class="s" x="352" y="94">then split into zones</text>
+<rect x="28" y="158" width="184" height="72" rx="14" fill="#1b1d28" stroke="#00e5ff" stroke-width="2"/>
+<text class="t" x="120" y="190">Speakers</text>
+<text class="s" x="120" y="212">WASAPI loopback</text>
+<rect x="260" y="158" width="184" height="72" rx="14" fill="#1b1d28" stroke="#00e5ff" stroke-width="2"/>
+<text class="t" x="352" y="190">Hit detection</text>
+<text class="s" x="352" y="212">bass, mid, treble</text>
+<rect x="516" y="99" width="184" height="72" rx="14" fill="#1b1d28" stroke="#b14bff" stroke-width="2"/>
+<text class="t" x="608" y="131">Mode</text>
+<text class="s" x="608" y="153">Screen, Sound, Auto, Both</text>
+<rect x="742" y="99" width="184" height="72" rx="14" fill="#1b1d28" stroke="#ffb000" stroke-width="2"/>
+<text class="t" x="834" y="131">Gate</text>
+<text class="s" x="834" y="153">one request at a time</text>
+<rect x="968" y="99" width="184" height="72" rx="14" fill="#1b1d28" stroke="#2bff88" stroke-width="2"/>
+<text class="t" x="1060" y="131">Keyboard</text>
+<text class="s" x="1060" y="153">HID LampArray</text>
+<path d="M212 76H256" fill="none" stroke="#6d7290" stroke-width="2" marker-end="url(#a)"/>
+<path d="M212 194H256" fill="none" stroke="#6d7290" stroke-width="2" marker-end="url(#a)"/>
+<path d="M444 76C482 76 478 120 512 120" fill="none" stroke="#6d7290" stroke-width="2" marker-end="url(#a)"/>
+<path d="M444 194C482 194 478 150 512 150" fill="none" stroke="#6d7290" stroke-width="2" marker-end="url(#a)"/>
+<path d="M700 135H738" fill="none" stroke="#6d7290" stroke-width="2" marker-end="url(#a)"/>
+<path d="M926 135H964" fill="none" stroke="#6d7290" stroke-width="2" marker-end="url(#a)"/>
+</svg>

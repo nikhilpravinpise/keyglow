@@ -79,16 +79,9 @@ it, so others may work, but none have been tried. If `probe.exe info` lists your
 
 ## 🧠 How it works
 
-```mermaid
-flowchart LR
-    A["Screen<br/>Desktop Duplication"] --> B["Shrink on the GPU<br/>96 px wide or less"]
-    B --> C["One colour per zone"]
-    D["Speakers<br/>WASAPI loopback"] --> E["Bass, mid and treble<br/>hit detection"]
-    C --> F{"Mode"}
-    E --> F
-    F --> G["Gate: one request<br/>at a time"]
-    G --> H[("Keyboard<br/>HID LampArray")]
-```
+<p align="center">
+  <img src="docs/flow.svg" alt="Screen and speakers each become one colour per zone, the mode picks or mixes them, and a gate sends one request at a time to the keyboard" width="100%">
+</p>
 
 - **Screen:** the frame is shrunk on the GPU, split into zones at the lamps' real positions, and saturated
   colours outweigh grey ones, so white subtitles do not wash out a red scene.
