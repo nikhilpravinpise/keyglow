@@ -52,8 +52,9 @@
 > [`src/gate.hpp`](src/gate.hpp).
 
 > [!CAUTION]
-> Sound and Both modes flash the keyboard quickly between a dim glow and full brightness. Do not use it if flashing light
-> triggers seizures or discomfort for you or anyone who can see your keys.
+> Sound and Both modes, and Auto when it switches to sound, flash the keyboard quickly between a dim glow and
+> full brightness. Do not use them if flashing light triggers seizures or discomfort for you or anyone who can
+> see your keys.
 
 ## 🚀 Quick start
 
