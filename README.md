@@ -50,6 +50,10 @@
 > Use it at your own risk, and never write to this keyboard from several threads or processes without
 > [`src/gate.hpp`](src/gate.hpp).
 
+> [!CAUTION]
+> Sound mode flashes the keyboard quickly between full brightness and dark. Do not use it if flashing light
+> triggers seizures or discomfort for you or anyone who can see your keys.
+
 ## 🚀 Quick start
 
 You need Windows 11 and [MSYS2](https://www.msys2.org/). In its **UCRT64** shell:
