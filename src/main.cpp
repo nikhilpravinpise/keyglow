@@ -315,7 +315,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_KEYDOWN:
             if (wp == VK_SPACE || wp == VK_RETURN) toggle();
-            else if (wp >= '1' && wp <= '3') setMode(static_cast<Mode>(wp - '1'));
+            else if (wp >= '1' && wp < '1' + kModeCount) setMode(static_cast<Mode>(wp - '1'));
             else if (wp == VK_ESCAPE) ShowWindow(window, SW_MINIMIZE);
             return 0;
         case WM_HOTKEY:

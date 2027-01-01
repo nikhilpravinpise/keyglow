@@ -11,6 +11,7 @@ public static class Win {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint message, IntPtr wp, IntPtr lp);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
     public struct RECT { public int Left, Top, Right, Bottom; }
 }
@@ -139,14 +140,15 @@ foreach ($z in 0..3) {
     "zone $($z + 1) brightness while the tone pulses: $($range.Minimum) to $($range.Maximum) of 255  $(if ($ok) { 'ok' } else { 'WRONG' })"
 }
 
-# Third run, Both mode: the screen picks the colour, the tone drives the brightness.
+# Third run, Both mode (chosen with the 4 key): the screen picks the colour, the tone drives the brightness.
 $log3 = Join-Path $Out 'both.log'
 if (Test-Path $log3) { Remove-Item -LiteralPath $log3 }
 if (-not $SoundOnly) {
     $form = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; StartPosition = 'Manual'; Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; TopMost = $true; ShowInTaskbar = $false; BackColor = [Drawing.Color]::Red }
     $form.Show(); $form.Refresh()
-    $app = Start-Process $Exe -ArgumentList '--preview', '--on', '--mode', 'both', '--log', "`"$log3`"" -PassThru
+    $app = Start-Process $Exe -ArgumentList '--preview', '--on', '--mode', 'screen', '--log', "`"$log3`"" -PassThru
     Start-Sleep -Milliseconds 900
+    [void][Win]::PostMessage([Win]::FindWindow('KeyGlow.Window', [NullString]::Value), 0x100, [IntPtr]0x34, [IntPtr]0)
     $player.Play()
     for ($i = 0; $i -lt 50; $i++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
     $player.Stop()
