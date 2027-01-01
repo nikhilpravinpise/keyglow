@@ -15,14 +15,9 @@
 #include "../src/safety.hpp"
 #include "../src/sound.hpp"
 
-static int failures = 0;
-#define CHECK(condition, what)              \
-    do {                                    \
-        if (!(condition)) {                 \
-            ++failures;                     \
-            std::printf("FAIL %s\n", what); \
-        }                                   \
-    } while (0)
+#include "check.hpp"
+
+void testEngine();  // engine_tests.cpp
 
 // ------------------------------------------------------------------ gate
 // Each request claims a shared flag; a second claim while it is held means two requests overlapped.
@@ -95,9 +90,9 @@ static void testReport() {
     CHECK(report[3] == 0 && report[5] == 1 && report[7] == 2 && report[9] == 3, "report: lamp ids");
     CHECK(report[19] == 1 && report[20] == 2 && report[21] == 3 && report[22] == 255, "report: first lamp channels");
     CHECK(report[31] == 10 && report[34] == 255 && report[35] == 0, "report: last lamp, rest empty");
-    lamps[0].intensityLevels = 1;
+    lamps[0].intensityLevels = 100;
     encodeMultiUpdate(report, 4, {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}}, lamps, 0);
-    CHECK(report[22] == 255, "report: full intensity even if the lamp reports one level");
+    CHECK(report[22] == 100 && report[26] == 255, "report: each lamp's own full intensity");
 }
 
 // ------------------------------------------------------------------ colour
@@ -277,6 +272,22 @@ static void testHidden() {
     CHECK(picture.update(false, 16000) && !picture.update(false, 17100), "hidden: a second of picture switches back");
 }
 
+// A rotated screen is captured unrotated; left and right must be put back where the viewer sees them.
+static void testRotated() {
+    // 2 x 1: a red pixel on the left, a blue one on the right.
+    const uint8_t pixels[] = {0, 0, 255, 255, 255, 0, 0, 255};
+    const Image image{2, 1, 8, pixels};
+    std::vector<uint8_t> storage;
+    const auto red = [](const Image& i, int x, int y) { return i.bgra[y * i.stride + x * 4 + 2] == 255; };
+    CHECK(rotated(image, 0, storage).bgra == pixels, "rotation: none leaves it alone");
+    Image r = rotated(image, 1, storage);
+    CHECK(r.width == 1 && r.height == 2 && red(r, 0, 0) && !red(r, 0, 1), "rotation: a quarter turn puts left on top");
+    r = rotated(image, 2, storage);
+    CHECK(r.width == 2 && r.height == 1 && !red(r, 0, 0) && red(r, 1, 0), "rotation: upside down swaps the sides");
+    r = rotated(image, 3, storage);
+    CHECK(r.width == 1 && r.height == 2 && !red(r, 0, 0) && red(r, 0, 1), "rotation: three quarters puts left below");
+}
+
 static void testSafety() {
     const wchar_t* key = L"Software\\KeyGlowTest";
     RegDeleteKeyW(HKEY_CURRENT_USER, key);
@@ -299,6 +310,8 @@ int main(int argc, char** argv) {
     testContention();
     testHidden();
     testSafety();
+    testRotated();
+    testEngine();
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures ? 1 : 0;
 }

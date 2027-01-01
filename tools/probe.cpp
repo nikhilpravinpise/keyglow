@@ -5,10 +5,16 @@
 #include <cstring>
 
 #include "../src/lamp.hpp"
+#include "../src/safety.hpp"
 
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     const bool test = argc > 1 && !std::strcmp(argv[1], "test");
+    if (dynamicLightingOn()) {
+        std::printf("Turn Dynamic Lighting off first (Settings > Personalisation): two programs talking to\n"
+                    "this keyboard at once can crash Windows.\n");
+        return 1;
+    }
     LampDevice keyboard;
     std::string error;
     if (!keyboard.open(error)) {
@@ -16,6 +22,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     std::printf("keyboard %s\n", keyboard.exclusive() ? "held exclusively" : "shared with another program");
+    std::printf("%s, %d lamps per update\n", keyboard.describe().c_str(), keyboard.updateSlots());
     const int n = keyboard.lampCount();
     for (int i = 0; i < n; ++i) {
         const LampInfo& l = keyboard.lamp(i);

@@ -1,6 +1,6 @@
 # End to end, without touching the keyboard: run the app in preview, paint the whole screen in known
-# colours for about 14 seconds, and check what it would have sent to the keys. Leave the mouse and
-# keyboard alone meanwhile. -SoundOnly runs just the part that does not cover the screen.
+# colours for about 20 seconds, play a tone, and check what it would have sent to the keys. Leave the mouse
+# and keyboard alone meanwhile. -SoundOnly runs just the part that does not cover the screen.
 param([string]$Exe = "$PSScriptRoot\..\bin\KeyGlow.exe", [string]$Out = "$env:TEMP\keyglow-e2e", [switch]$SoundOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing

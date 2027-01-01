@@ -33,7 +33,10 @@ bool AudioLoopback::open() {
                                 reinterpret_cast<void**>(client_.ReleaseAndGetAddressOf()))))
         return false;
     WAVEFORMATEX* format = nullptr;
-    if (FAILED(client_->GetMixFormat(&format))) return false;
+    if (FAILED(client_->GetMixFormat(&format))) {
+        reset();
+        return false;
+    }
     channels_ = format->nChannels;
     floating_ = format->wBitsPerSample == 32;  // the shared mix format is float32 or, rarely, int16
     const int rate = static_cast<int>(format->nSamplesPerSec);
@@ -56,10 +59,24 @@ std::vector<Rgb> AudioLoopback::colours(int zones) {
     const ULONGLONG now = GetTickCount64();
     if (now - checked_ > 1500) {
         checked_ = now;
-        if (client_ && defaultDeviceId() != deviceId_) reset();  // headphones plugged in, say
+        if (capture_ && defaultDeviceId() != deviceId_) reset();  // headphones plugged in, say
     }
-    if (!client_ && !open()) return std::vector<Rgb>(zones);
+    // With no device (or none that can be listened to) look again once a second, and glow meanwhile.
+    if (!capture_ && (!tried_ || now - tried_ >= 1000)) {
+        tried_ = now;
+        open();
+    }
+    if (capture_) listen();
 
+    LARGE_INTEGER time, frequency;
+    QueryPerformanceCounter(&time);
+    QueryPerformanceFrequency(&frequency);
+    const float seconds = taken_ ? std::min(1.0f, static_cast<float>(time.QuadPart - taken_) / frequency.QuadPart) : 0.1f;
+    taken_ = time.QuadPart;
+    return sound_.take(zones, seconds);
+}
+
+void AudioLoopback::listen() {
     UINT32 packet = 0;
     HRESULT hr;
     while (SUCCEEDED(hr = capture_->GetNextPacketSize(&packet)) && packet) {
@@ -81,10 +98,4 @@ std::vector<Rgb> AudioLoopback::colours(int zones) {
         capture_->ReleaseBuffer(frames);
     }
     if (FAILED(hr)) reset();
-    LARGE_INTEGER time, frequency;
-    QueryPerformanceCounter(&time);
-    QueryPerformanceFrequency(&frequency);
-    const float seconds = taken_ ? std::min(1.0f, static_cast<float>(time.QuadPart - taken_) / frequency.QuadPart) : 0.1f;
-    taken_ = time.QuadPart;
-    return sound_.take(zones, seconds);
 }

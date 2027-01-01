@@ -38,43 +38,50 @@ bool ScreenCapture::open() {
             }
             DXGI_OUTDUPL_DESC dd;
             duplication_->GetDesc(&dd);
-
-            D3D11_TEXTURE2D_DESC td{};
-            td.Width = dd.ModeDesc.Width;
-            td.Height = dd.ModeDesc.Height;
-            td.MipLevels = 0;
-            td.ArraySize = 1;
-            td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-            td.SampleDesc.Count = 1;
-            td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-            td.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
-            level_ = 0;
-            width_ = td.Width;
-            height_ = td.Height;
-            while (width_ > 96) {
-                ++level_;
-                width_ = width_ / 2;
-                height_ = height_ > 1 ? height_ / 2 : 1;
-            }
-            D3D11_TEXTURE2D_DESC sd = td;
-            sd.Width = width_;
-            sd.Height = height_;
-            sd.MipLevels = 1;
-            sd.Usage = D3D11_USAGE_STAGING;
-            sd.BindFlags = 0;
-            sd.MiscFlags = 0;
-            sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-            if (FAILED(device_->CreateTexture2D(&td, nullptr, mips_.ReleaseAndGetAddressOf())) ||
-                FAILED(device_->CreateShaderResourceView(mips_.Get(), nullptr, view_.ReleaseAndGetAddressOf())) ||
-                FAILED(device_->CreateTexture2D(&sd, nullptr, staging_.ReleaseAndGetAddressOf()))) {
-                reset();
-                return false;
-            }
+            // DXGI_MODE_ROTATION counts clockwise quarter turns from 1 (unrotated).
+            quarterTurns_ = dd.Rotation > DXGI_MODE_ROTATION_IDENTITY ? dd.Rotation - DXGI_MODE_ROTATION_IDENTITY : 0;
+            screenWidth_ = screenHeight_ = 0;
             first_ = true;
             return true;
         }
     }
     return false;
+}
+
+bool ScreenCapture::prepare(const D3D11_TEXTURE2D_DESC& screen) {
+    if (screen.Width == screenWidth_ && screen.Height == screenHeight_) return true;
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = screen.Width;
+    td.Height = screen.Height;
+    td.MipLevels = 0;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+    td.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+    level_ = 0;
+    width_ = td.Width;
+    height_ = td.Height;
+    while (width_ > 96) {
+        ++level_;
+        width_ = width_ / 2;
+        height_ = height_ > 1 ? height_ / 2 : 1;
+    }
+    D3D11_TEXTURE2D_DESC sd = td;
+    sd.Width = width_;
+    sd.Height = height_;
+    sd.MipLevels = 1;
+    sd.Usage = D3D11_USAGE_STAGING;
+    sd.BindFlags = 0;
+    sd.MiscFlags = 0;
+    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    if (FAILED(device_->CreateTexture2D(&td, nullptr, mips_.ReleaseAndGetAddressOf())) ||
+        FAILED(device_->CreateShaderResourceView(mips_.Get(), nullptr, view_.ReleaseAndGetAddressOf())) ||
+        FAILED(device_->CreateTexture2D(&sd, nullptr, staging_.ReleaseAndGetAddressOf())))
+        return false;
+    screenWidth_ = screen.Width;
+    screenHeight_ = screen.Height;
+    return true;
 }
 
 ScreenCapture::Result ScreenCapture::next(Frame& frame, int timeoutMs) {
@@ -94,8 +101,12 @@ ScreenCapture::Result ScreenCapture::next(Frame& frame, int timeoutMs) {
     ComPtr<ID3D11Texture2D> screen;
     bool copied = false;
     if (changed && SUCCEEDED(resource.As(&screen))) {
-        context_->CopySubresourceRegion(mips_.Get(), 0, 0, 0, 0, screen.Get(), 0, nullptr);
-        copied = true;
+        D3D11_TEXTURE2D_DESC desc;
+        screen->GetDesc(&desc);
+        if (prepare(desc)) {
+            context_->CopySubresourceRegion(mips_.Get(), 0, 0, 0, 0, screen.Get(), 0, nullptr);
+            copied = true;
+        }
     }
     // Release at once so that Windows keeps collecting newer frames while we work.
     duplication_->ReleaseFrame();
@@ -115,7 +126,9 @@ ScreenCapture::Result ScreenCapture::next(Frame& frame, int timeoutMs) {
     context_->Unmap(staging_.Get(), 0);
 
     first_ = false;
-    frame.image = Image{static_cast<int>(width_), static_cast<int>(height_), static_cast<int>(width_) * 4, pixels_.data()};
+    frame.image = rotated(Image{static_cast<int>(width_), static_cast<int>(height_), static_cast<int>(width_) * 4,
+                                pixels_.data()},
+                          quarterTurns_, turned_);
     frame.protectedContent = info.ProtectedContentMaskedOut != FALSE;
     frame.presentTime = info.LastPresentTime.QuadPart;
     return Result::NewFrame;

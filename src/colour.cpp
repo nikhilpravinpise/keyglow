@@ -119,3 +119,19 @@ Rgb pulseColour(Rgb screen, Rgb sound) {
     const auto scale = [&](int c) { return static_cast<uint8_t>((c * bright + top / 2) / top); };
     return Rgb{scale(screen.r), scale(screen.g), scale(screen.b)};
 }
+
+Image rotated(const Image& image, int quarterTurns, std::vector<uint8_t>& storage) {
+    const int turns = quarterTurns & 3;
+    if (!turns || !image.bgra) return image;
+    const bool swapped = turns != 2;
+    const int width = swapped ? image.height : image.width, height = swapped ? image.width : image.height;
+    storage.resize(static_cast<size_t>(width) * height * 4);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            const int fromX = turns == 1 ? y : turns == 2 ? image.width - 1 - x : image.width - 1 - y;
+            const int fromY = turns == 1 ? image.height - 1 - x : turns == 2 ? image.height - 1 - y : x;
+            const uint8_t* from = image.bgra + fromY * image.stride + fromX * 4;
+            std::copy(from, from + 4, &storage[(static_cast<size_t>(y) * width + x) * 4]);
+        }
+    return Image{width, height, width * 4, storage.data()};
+}

@@ -1,6 +1,6 @@
 // A write normally takes about 125 ms (a call into the BIOS). One that takes much longer was
 // probably queued behind another program's request, and requests queued back to back are what
-// crash the driver. So the very first slow write stops us, without waiting to be sure.
+// crash the driver. So a slow write makes us hold back at once, and the third within a minute stops us.
 #pragma once
 #include <deque>
 

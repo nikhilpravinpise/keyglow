@@ -17,5 +17,9 @@ std::vector<Rgb> zoneColours(const Image& image, const std::vector<float>& lampX
 // to give, so the sound's own colour stays.
 Rgb pulseColour(Rgb screen, Rgb sound);
 
+// The picture turned clockwise by `quarterTurns` quarters, using `storage` for the pixels. A rotated screen
+// is captured unrotated, so it has to be turned back before left and right mean anything.
+Image rotated(const Image& image, int quarterTurns, std::vector<uint8_t>& storage);
+
 // At least nine tenths of the picture is black: subtitles on an otherwise blanked video still count.
 bool mostlyBlack(const Image& image);

@@ -6,13 +6,21 @@
 // followed by a pause, so that nothing is ever waiting when the driver looks for more work.
 #pragma once
 #include <windows.h>
+#include <sddl.h>
 
 class RequestGate {
 public:
     static constexpr DWORD kPauseMs = 15;
 
-    explicit RequestGate(const wchar_t* name = L"Global\\KeyGlow.KeyboardRequests")
-        : mutex_(CreateMutexW(nullptr, FALSE, name)) {}
+    // Every signed-in user may wait on the gate, an elevated copy or not: all writers must queue in one line.
+    explicit RequestGate(const wchar_t* name = L"Global\\KeyGlow.KeyboardRequests") {
+        SECURITY_ATTRIBUTES security{sizeof(security), nullptr, FALSE};
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:(A;;GA;;;OW)(A;;0x100001;;;AU)S:(ML;;NW;;;ME)",
+                                                             SDDL_REVISION_1, &security.lpSecurityDescriptor, nullptr);
+        mutex_ = CreateMutexExW(security.lpSecurityDescriptor ? &security : nullptr, name, 0,
+                                SYNCHRONIZE | MUTEX_MODIFY_STATE);
+        if (security.lpSecurityDescriptor) LocalFree(security.lpSecurityDescriptor);
+    }
     ~RequestGate() {
         if (mutex_) CloseHandle(mutex_);
     }
@@ -33,5 +41,5 @@ public:
     }
 
 private:
-    HANDLE mutex_;
+    HANDLE mutex_ = nullptr;
 };

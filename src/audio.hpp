@@ -8,23 +8,25 @@
 #include <vector>
 
 #include "sound.hpp"
+#include "sources.hpp"
 
-class AudioLoopback {
+class AudioLoopback : public AudioSource {
 public:
-    ~AudioLoopback() { reset(); }
-    // Colours for what has played since the previous call, bass on the left.
-    std::vector<Rgb> colours(int zones);
+    ~AudioLoopback() override { reset(); }
+    std::vector<Rgb> colours(int zones) override;
+    bool available() const override { return capture_ != nullptr; }
 
 private:
     bool open();
     void reset();
+    void listen();
     std::wstring defaultDeviceId();
 
     Microsoft::WRL::ComPtr<IMMDeviceEnumerator> devices_;
     Microsoft::WRL::ComPtr<IAudioClient> client_;
-    Microsoft::WRL::ComPtr<IAudioCaptureClient> capture_;
+    Microsoft::WRL::ComPtr<IAudioCaptureClient> capture_;  // set only while listening
     std::wstring deviceId_;
-    ULONGLONG checked_ = 0;
+    ULONGLONG checked_ = 0, tried_ = 0;
     LONGLONG taken_ = 0;  // when colours were last taken, in performance counter ticks
     int channels_ = 2;
     bool floating_ = true;

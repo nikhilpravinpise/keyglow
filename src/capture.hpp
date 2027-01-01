@@ -6,23 +6,15 @@
 #include <wrl/client.h>
 #include <vector>
 
-#include "colour.hpp"
+#include "sources.hpp"
 
-class ScreenCapture {
+class ScreenCapture : public ScreenSource {
 public:
-    enum class Result { NewFrame, NoChange, Unavailable };
-
-    struct Frame {
-        Image image;                    // valid until the next call
-        bool protectedContent = false;  // Windows blanked copy-protected video
-        LONGLONG presentTime = 0;       // QueryPerformanceCounter ticks
-    };
-
-    // Waits up to timeoutMs for the screen to change.
-    Result next(Frame& frame, int timeoutMs);
+    Result next(Frame& frame, int timeoutMs) override;
 
 private:
     bool open();
+    bool prepare(const D3D11_TEXTURE2D_DESC& screen);  // textures that fit the captured surface
     void reset();
 
     Microsoft::WRL::ComPtr<ID3D11Device> device_;
@@ -30,7 +22,8 @@ private:
     Microsoft::WRL::ComPtr<IDXGIOutputDuplication> duplication_;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> mips_, staging_;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view_;
-    UINT level_ = 0, width_ = 0, height_ = 0;
+    UINT level_ = 0, width_ = 0, height_ = 0, screenWidth_ = 0, screenHeight_ = 0;
+    int quarterTurns_ = 0;
     bool first_ = true;
-    std::vector<uint8_t> pixels_;
+    std::vector<uint8_t> pixels_, turned_;
 };
