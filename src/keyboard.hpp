@@ -23,7 +23,7 @@ public:
     virtual bool exclusive() const { return false; }
 };
 
-// Behaves like this laptop's keyboard, including how long an update takes.
+// Behaves like the 4-zone keyboard KeyGlow was built on, including how long an update takes.
 class FakeKeyboard : public Keyboard {
 public:
     bool open(std::string&) override { return true; }

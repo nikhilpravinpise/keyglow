@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 520" width="1280" height="520" role="img" aria-label="KeyGlow: the colours of the screen spill onto a four zone keyboard">
+<style>@keyframes z0{0%,19%{fill:#ff2d55}25%,44%{fill:#00e5ff}50%,69%{fill:#c6ff00}75%,94%{fill:#b14bff}100%{fill:#ff2d55}}.z0{fill:#ff2d55;animation:z0 12s ease-in-out infinite}@keyframes z1{0%,19%{fill:#ff6a00}25%,44%{fill:#0099ff}50%,69%{fill:#2bff88}75%,94%{fill:#ff2fd0}100%{fill:#ff6a00}}.z1{fill:#ff6a00;animation:z1 12s ease-in-out infinite}@keyframes z2{0%,19%{fill:#ffb000}25%,44%{fill:#2f5bff}50%,69%{fill:#00e0a4}75%,94%{fill:#ff3b5c}100%{fill:#ffb000}}.z2{fill:#ffb000;animation:z2 12s ease-in-out infinite}@keyframes z3{0%,19%{fill:#ff3d8b}25%,44%{fill:#7a3cff}50%,69%{fill:#00c2ff}75%,94%{fill:#ff8a1f}100%{fill:#ff3d8b}}.z3{fill:#ff3d8b;animation:z3 12s ease-in-out infinite}.title{font:800 92px "Segoe UI",Inter,system-ui,sans-serif;letter-spacing:-3px;fill:#f5f6fa}.tag{font:400 27px "Segoe UI",Inter,system-ui,sans-serif;fill:#a6a9b8}.chip{font:600 17px "Segoe UI",Inter,system-ui,sans-serif;fill:#d7d9e4}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs><filter id="blur" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="34"/></filter><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient><clipPath id="screen"><rect x="668" y="42" width="556" height="270" rx="12"/></clipPath></defs>
+<rect width="1280" height="520" rx="28" fill="#0d0e14"/>
+<text class="title" x="64" y="196">KeyGlow</text>
+<text class="tag" x="68" y="248">Your keyboard takes the colour of your screen,</text>
+<text class="tag" x="68" y="284">and bounces to whatever you hear.</text>
+<rect x="68" y="320" width="140" height="40" rx="20" fill="#1b1d28" stroke="#2c2f40"/>
+<text class="chip" x="138.0" y="346" text-anchor="middle">Screen sync</text>
+<rect x="220" y="320" width="154" height="40" rx="20" fill="#1b1d28" stroke="#2c2f40"/>
+<text class="chip" x="297.0" y="346" text-anchor="middle">Sound bounce</text>
+<rect x="386" y="320" width="168" height="40" rx="20" fill="#1b1d28" stroke="#2c2f40"/>
+<text class="chip" x="470.0" y="346" text-anchor="middle">No admin rights</text>
+<rect class="z0" x="690" y="400" width="120" height="80" opacity=".55" filter="url(#blur)"/>
+<rect class="z0" x="690" y="90" width="120" height="170" opacity=".28" filter="url(#blur)"/>
+<rect class="z1" x="818" y="400" width="120" height="80" opacity=".55" filter="url(#blur)"/>
+<rect class="z1" x="822" y="90" width="120" height="170" opacity=".28" filter="url(#blur)"/>
+<rect class="z2" x="946" y="400" width="120" height="80" opacity=".55" filter="url(#blur)"/>
+<rect class="z2" x="954" y="90" width="120" height="170" opacity=".28" filter="url(#blur)"/>
+<rect class="z3" x="1074" y="400" width="120" height="80" opacity=".55" filter="url(#blur)"/>
+<rect class="z3" x="1086" y="90" width="120" height="170" opacity=".28" filter="url(#blur)"/>
+<rect x="656" y="30" width="580" height="294" rx="20" fill="#05060a" stroke="#34374a" stroke-width="2"/>
+<g clip-path="url(#screen)">
+<rect class="z0" x="668" y="42" width="140" height="270"/>
+<rect class="z1" x="807" y="42" width="140" height="270"/>
+<rect class="z2" x="946" y="42" width="140" height="270"/>
+<rect class="z3" x="1085" y="42" width="140" height="270"/>
+<circle cx="1060" cy="130" r="46" fill="#fff" opacity=".22"/>
+<path d="M668 312V246l92-70 84 62 110-104 122 112 66-46 82 64v48z" fill="#000" opacity=".30"/>
+<path d="M668 312V280l120-44 96 40 128-58 110 60 102-34v68z" fill="#000" opacity=".38"/>
+<rect x="668" y="42" width="556" height="270" fill="url(#shade)"/></g>
+<rect x="676" y="348" width="540" height="146" rx="18" fill="#14151d" stroke="#2c2f40" stroke-width="2"/>
+<rect class="z0" x="693.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z0" x="714.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z0" x="734.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z0" x="755.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z0" x="776.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z0" x="796.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z0" x="693.5" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="718.3" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="743.1" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="767.9" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="792.7" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="693.5" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="718.3" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="743.1" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="767.9" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="792.7" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="693.5" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="718.3" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="743.1" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="767.9" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="792.7" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="693.5" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="718.3" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="743.1" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="767.9" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z0" x="792.7" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="821.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z1" x="842.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z1" x="862.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z1" x="883.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z1" x="904.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z1" x="924.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z1" x="821.5" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="846.3" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="871.1" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="895.9" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="920.7" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="821.5" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="846.3" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="871.1" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="895.9" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="920.7" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="821.5" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="846.3" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="871.1" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="895.9" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="920.7" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z1" x="821.5" y="457" width="122" height="20" rx="4"/>
+<rect class="z2" x="949.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z2" x="970.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z2" x="990.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z2" x="1011.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z2" x="1032.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z2" x="1052.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z2" x="949.5" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="974.3" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="999.1" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1023.9" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1048.7" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="949.5" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="974.3" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="999.1" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1023.9" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1048.7" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="949.5" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="974.3" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="999.1" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1023.9" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1048.7" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="949.5" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="974.3" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="999.1" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1023.9" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z2" x="1048.7" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1077.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z3" x="1098.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z3" x="1118.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z3" x="1139.5" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z3" x="1160.2" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z3" x="1180.8" y="361" width="17.7" height="20" rx="4"/>
+<rect class="z3" x="1077.5" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1102.3" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1127.1" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1151.9" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1176.7" y="385" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1077.5" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1102.3" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1127.1" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1151.9" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1176.7" y="409" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1077.5" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1102.3" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1127.1" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1151.9" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1176.7" y="433" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1077.5" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1102.3" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1127.1" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1151.9" y="457" width="21.8" height="20" rx="4"/>
+<rect class="z3" x="1176.7" y="457" width="21.8" height="20" rx="4"/>
+</svg>
