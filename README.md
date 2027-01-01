@@ -74,7 +74,7 @@ cd keyglow
 ```
 
 `tests/e2e_preview.ps1` runs the real app end to end without touching the keyboard. It covers the screen for
-about a minute and plays a test tone.
+about 20 seconds and plays a test tone.
 
 ## How it works
 
