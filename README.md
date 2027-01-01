@@ -80,13 +80,13 @@ it, so others may work, but none have been tried. If `probe.exe info` lists your
 
 ```mermaid
 flowchart LR
-    A[Screen<br/>Desktop Duplication] --> B[Shrink on the GPU<br/>96 px wide or less]
-    B --> C[One colour per zone]
-    D[Speakers<br/>WASAPI loopback] --> E[Bass, mid and treble<br/>hit detection]
-    C --> F{Mode: screen,<br/>sound or both}
+    A["Screen<br/>Desktop Duplication"] --> B["Shrink on the GPU<br/>96 px wide or less"]
+    B --> C["One colour per zone"]
+    D["Speakers<br/>WASAPI loopback"] --> E["Bass, mid and treble<br/>hit detection"]
+    C --> F{"Mode"}
     E --> F
-    F --> G[Gate: one request<br/>at a time]
-    G --> H[(Keyboard<br/>HID LampArray)]
+    F --> G["Gate: one request<br/>at a time"]
+    G --> H[("Keyboard<br/>HID LampArray")]
 ```
 
 - **Screen:** the frame is shrunk on the GPU, split into zones at the lamps' real positions, and saturated
